@@ -3,159 +3,132 @@ export interface PlanetItem {
   nameVi: string;
   nameEn: string;
   colorHex: string;
-  descriptionVi: string;
-  descriptionEn: string;
+}
+
+export interface StorySourceLink {
+  name: string;
+  url: string;
 }
 
 export interface StoryPreview {
   id: string;
   slug: string;
   planetSlug: string;
-  titleVi: string;
+  title: string;
   titleEn: string;
+  titleUnaccent: string;
+  coverImageUrl: string;
+  heatScore: number;
+  sourceCount: number;
+  publishedAtLabel: string;
   tldrVi: string[];
   tldrEn: string[];
-  sourceCount: number;
-  sources: string[];
-  heatScore: number;
-  publishedAgo: string;
-  tier: "HOT" | "WARM" | "COLD";
-  isHero?: boolean;
+  eli5Vi: string;
+  eli5En: string;
+  sources: StorySourceLink[];
 }
 
 export const PLANETS: PlanetItem[] = [
-  {
-    slug: "ai-tech",
-    nameVi: "AI & Công nghệ",
-    nameEn: "AI & Tech",
-    colorHex: "#8B5CF6",
-    descriptionVi: "Mô hình AI mới, phần mềm, bán dẫn và xu hướng kỹ thuật.",
-    descriptionEn: "New AI models, software engineering, chips and tech shifts.",
-  },
-  {
-    slug: "saigon-life",
-    nameVi: "Trạm Sài Gòn",
-    nameEn: "Saigon Station",
-    colorHex: "#06B6D4",
-    descriptionVi: "Metro, hạ tầng, sự kiện văn hóa và nhịp sống TP.HCM.",
-    descriptionEn: "Metro updates, urban life, events and HCMC happenings.",
-  },
-  {
-    slug: "career-intern",
-    nameVi: "Quỹ đạo Sự nghiệp",
-    nameEn: "Career & Intern",
-    colorHex: "#10B981",
-    descriptionVi: "Thị trường tuyển dụng IT, mức lương và kỹ năng cho sinh viên.",
-    descriptionEn: "Tech hiring trends, salaries and career skills for Gen Z.",
-  },
-  {
-    slug: "finance",
-    nameVi: "Hành tinh Tài chính",
-    nameEn: "Personal Finance",
-    colorHex: "#F59E0B",
-    descriptionVi: "Kinh tế vĩ mô dễ hiểu, chứng khoán và quản lý chi tiêu.",
-    descriptionEn: "Accessible macroeconomics, markets and smart budgeting.",
-  },
-  {
-    slug: "pop-culture",
-    nameVi: "Tinh vân Giải trí",
-    nameEn: "Pop Culture",
-    colorHex: "#EC4899",
-    descriptionVi: "Âm nhạc, phim ảnh, concert và xu hướng mạng xã hội.",
-    descriptionEn: "Music, cinema, concerts and viral cultural moments.",
-  },
-  {
-    slug: "gaming",
-    nameVi: "Đấu trường Gaming",
-    nameEn: "Gaming & Esports",
-    colorHex: "#F97316",
-    descriptionVi: "Giải đấu Esports, tựa game mới và cộng đồng game thủ.",
-    descriptionEn: "Esports tournaments, major releases and gaming communities.",
-  },
+  { slug: "ai-tech", nameVi: "Công nghệ & AI", nameEn: "Tech & AI", colorHex: "#8B5CF6" },
+  { slug: "saigon", nameVi: "Sài Gòn", nameEn: "Saigon", colorHex: "#06B6D4" },
+  { slug: "finance", nameVi: "Tài chính", nameEn: "Finance", colorHex: "#10B981" },
+  { slug: "career", nameVi: "Sự nghiệp", nameEn: "Career", colorHex: "#F97316" },
+  { slug: "culture", nameVi: "Giải trí", nameEn: "Culture", colorHex: "#EC4899" },
+  { slug: "gaming", nameVi: "Gaming", nameEn: "Gaming", colorHex: "#3B82F6" },
 ];
 
 export const MOCK_STORIES: StoryPreview[] = [
   {
     id: "st-1",
-    slug: "luong-it-va-xu-huong-tuyen-dung-fullstack-2026",
-    planetSlug: "career-intern",
-    titleVi: "Thị trường tuyển dụng Fullstack TP.HCM 2026: TypeScript, AI thực dụng và Serverless lên ngôi",
-    titleEn: "HCMC Fullstack Hiring 2026: TypeScript, Practical AI & Serverless Lead Demand",
+    slug: "tuyen-metro-so-1-ben-thanh-suoi-tien-mo-rong-ket-noi-xe-buyt-dien",
+    planetSlug: "saigon",
+    title: "Tuyến Metro số 1 Bến Thành - Suối Tiên mở rộng mạng lưới xe buýt điện kết nối Khu Công Nghệ Cao",
+    titleEn: "HCMC Metro Line 1 Expands Electric Feeder Bus Network to Saigon Hi-Tech Park",
+    titleUnaccent: "tuyen metro so 1 ben thanh suoi tien mo rong mang luoi xe buyt dien ket noi khu cong nghe cao sai gon",
+    coverImageUrl: "https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1400&q=80",
+    heatScore: 98.4,
+    sourceCount: 7,
+    publishedAtLabel: "18 phút trước",
     tldrVi: [
-      "Doanh nghiệp ưu tiên ứng viên Intern/Fresher hiểu rõ SQL, Caching Redis và kiểm soát chi phí Cloud thay vì chỉ làm CRUD cơ bản.",
-      "Tích hợp AI có kiểm soát (RAG, Structured Output, Rate Limiting) trở thành điểm cộng nổi bật nhất trong vòng phỏng vấn kỹ thuật.",
-      "Các tập đoàn MNC vẫn duy trì nhu cầu ổn định với quy trình sạch, Unit Test và khả năng giao tiếp tiếng Anh.",
+      "17 tuyến xe buýt điện gom khách mới chạy trực tiếp từ các ga Metro số 1 vào Làng Đại Học và Khu Công Nghệ Cao.",
+      "Sinh viên được hỗ trợ giá vé tháng tích hợp thanh toán không tiền mặt qua QR/EMV.",
+      "Thời gian di chuyển từ Thủ Đức vào trung tâm Quận 1 rút xuống còn khoảng 28 phút giờ cao điểm.",
     ],
     tldrEn: [
-      "Employers prioritize Intern/Fresher candidates who understand SQL, Redis caching, and cloud cost control beyond basic CRUD.",
-      "Practical AI integration (RAG, structured outputs, rate limiting) stands out strongly in technical interviews.",
-      "MNCs continue steady hiring with emphasis on clean architecture, testing, and English communication.",
+      "17 new electric feeder bus routes connect Metro Line 1 stations directly to Thu Duc University Village and SHTP.",
+      "Students receive discounted monthly passes with QR and contactless EMV payment.",
+      "Peak-hour commute from Thu Duc to District 1 drops to roughly 28 minutes.",
     ],
-    sourceCount: 6,
-    sources: ["ITviec Insights", "TopDev Report", "VnExpress", "CafeF"],
-    heatScore: 98,
-    publishedAgo: "18m",
-    tier: "HOT",
-    isHero: true,
+    eli5Vi:
+      "Nói dễ hiểu: Sinh viên và dân IT làm ở Khu Công Nghệ Cao hay học ở Làng Đại Học giờ không phải chạy xe máy kẹt cứng Xa lộ Hà Nội nữa — bước xuống ga Metro là có xe buýt điện đón tận cổng.",
+    eli5En:
+      "In plain terms: Tech students and engineers commuting between District 1 and Thu Duc can now skip highway gridlock with direct electric bus transfers at Metro stations.",
+    sources: [
+      { name: "VnExpress", url: "https://vnexpress.net" },
+      { name: "Tuổi Trẻ", url: "https://tuoitre.vn" },
+      { name: "Thanh Niên", url: "https://thanhnien.vn" },
+    ],
   },
   {
     id: "st-2",
-    slug: "metro-so-1-ben-thanh-suoi-tien-mo-rong-ket-noi",
-    planetSlug: "saigon-life",
-    titleVi: "Tuyến Metro số 1 TP.HCM bổ sung hệ thống xe buýt điện gom khách cho sinh viên Làng Đại Học",
-    titleEn: "HCMC Metro Line 1 Expands Electric Feeder Buses for University Village Students",
+    slug: "bao-cao-luong-it-2026-fullstack-ai-intern-tphcm-tang-nhu-cau",
+    planetSlug: "career",
+    title: "Báo cáo Lương IT 2026 TP.HCM: Nhu cầu Fullstack Intern biết TypeScript, Cloud Serverless và AI tăng 42%",
+    titleEn: "2026 HCMC IT Salary Report: Demand for TypeScript, Serverless & AI Fullstack Interns Jumps 42%",
+    titleUnaccent: "bao cao luong it 2026 tphcm nhu cau fullstack intern biet typescript cloud serverless va ai tang 42",
+    coverImageUrl: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1200&q=80",
+    heatScore: 94.2,
+    sourceCount: 5,
+    publishedAtLabel: "42 phút trước",
     tldrVi: [
-      "Tăng tần suất chuyến giờ cao điểm buổi sáng giúp rút ngắn 35% thời gian di chuyển vào khu vực Quận 1.",
-      "Tích hợp thanh toán chạm không tiếp xúc và vé tháng ưu đãi cho học sinh, sinh viên.",
+      "Nhà tuyển dụng ưu tiên ứng viên có dự án thật triển khai Cloud Serverless, Docker, Redis và bảo mật API.",
+      "Các dự án CRUD cơ bản giảm mạnh tỷ lệ qua vòng lọc CV so với dự án có tích hợp AI thực dụng và kiểm thử.",
+      "Phụ cấp thực tập tại các công ty Product và MNC ở TP.HCM dao động 4–9 triệu đồng/tháng.",
     ],
     tldrEn: [
-      "Increased peak-hour frequency cuts commute time to District 1 by 35%.",
-      "Contactless payment and discounted student monthly passes are now supported.",
+      "Employers prioritize candidates with live Serverless Cloud deployments, Redis caching, and API security.",
+      "Basic CRUD portfolios see lower screening pass rates compared to applied AI + real-world architecture projects.",
+      "Internship allowances at HCMC product firms and MNCs range from 4M to 9M VND/month.",
     ],
-    sourceCount: 5,
-    sources: ["Tuổi Trẻ", "VnExpress", "Thanh Niên"],
-    heatScore: 92,
-    publishedAgo: "42m",
-    tier: "HOT",
+    eli5Vi:
+      "Tóm lại cho sinh viên năm 3–4: Làm web bán hàng CRUD giống nhau không còn đủ tạo khác biệt; một sản phẩm live thật có đa Database, bảo mật và AI giải quyết bài toán đời thực sẽ giúp CV lọt thẳng mắt Tech Lead.",
+    eli5En:
+      "Bottom line for CS students: Generic CRUD clones no longer stand out; shipping a live multi-DB, secure AI product gets you straight to technical interviews.",
+    sources: [
+      { name: "ITviec Blog", url: "https://itviec.com" },
+      { name: "TopDev", url: "https://topdev.vn" },
+      { name: "GenK", url: "https://genk.vn" },
+    ],
   },
   {
     id: "st-3",
-    slug: "google-gemini-flash-toi-uu-chi-phi-cho-startup-viet",
+    slug: "google-gemini-flash-cap-nhat-structured-output-va-embedding-toc-do-cao",
     planetSlug: "ai-tech",
-    titleVi: "Các sản phẩm AI quy mô nhỏ tối ưu chi phí vận hành $0 nhờ kết hợp Gemini Flash và Vector Tiering",
-    titleEn: "Lean AI Products Achieve Near-Zero Cloud Cost Using Gemini Flash & Vector Tiering",
+    title: "Google nâng cấp Gemini Flash: Tốc độ xuất JSON có cấu trúc và Embedding tiếng Việt tăng gấp đôi",
+    titleEn: "Google Upgrades Gemini Flash: 2x Faster Structured JSON & Vietnamese Embeddings",
+    titleUnaccent: "google nang cap gemini flash toc do xuat json co cau truc va embedding tieng viet tang gap doi",
+    coverImageUrl: "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1200&q=80",
+    heatScore: 91.7,
+    sourceCount: 6,
+    publishedAtLabel: "1 giờ trước",
     tldrVi: [
-      "Chiến lược lưu vector ngắn hạn (14 ngày) kết hợp lưu trữ lạnh Cloudflare R2 giúp giảm tới 75% dung lượng DB.",
-      "Structured Output đảm bảo dữ liệu JSON ổn định khi xây dựng luồng tổng hợp tin tức tự động.",
+      "Độ trễ phản hồi cho tác vụ tóm tắt đa nguồn và trích xuất JSON giảm xuống dưới 600ms.",
+      "Chất lượng vector 768 chiều cho tiếng Việt cải thiện rõ rệt khả năng gom cụm tin tức trùng chủ đề.",
+      "Hạn mức Free Tier trên Google AI Studio tiếp tục hỗ trợ tốt cho sinh viên và startup giai đoạn đầu.",
     ],
     tldrEn: [
-      "14-day hot vector retention with Cloudflare R2 cold archiving reduces database footprint by 75%.",
-      "Structured JSON outputs improve reliability for automated news aggregation pipelines.",
+      "Latency for multi-source summarization and strict JSON schema outputs drops below 600ms.",
+      "768-dimensional Vietnamese embeddings deliver sharper semantic clustering accuracy.",
+      "Google AI Studio free tier remains generous for students and early-stage builders.",
     ],
-    sourceCount: 4,
-    sources: ["HackerNews", "GenK", "TechCrunch"],
-    heatScore: 87,
-    publishedAgo: "1h",
-    tier: "HOT",
-  },
-  {
-    id: "st-4",
-    slug: "xu-huong-quan-ly-tai-chinh-ca-nhan-genz",
-    planetSlug: "finance",
-    titleVi: "Gen Z Việt Nam chuyển dịch từ tiết kiệm truyền thống sang đầu tư quỹ mở và ETF định kỳ",
-    titleEn: "Vietnamese Gen Z Shifts Toward Automated ETFs & Open-Ended Fund Investing",
-    tldrVi: [
-      "Số lượng tài khoản đầu tư của nhóm tuổi 20–26 tăng mạnh nhờ công cụ trích tiền tự động hằng tháng.",
-      "Các chuyên gia khuyến nghị ưu tiên quỹ dự phòng 3–6 tháng trước khi phân bổ tài sản rủi ro.",
+    eli5Vi:
+      "Lập trình viên giờ có thể xây hệ thống đọc hiểu tiếng Việt, tóm tắt báo chí và tìm kiếm ngữ nghĩa với tốc độ chớp nhoáng mà gần như không tốn chi phí vận hành.",
+    eli5En:
+      "Developers can now build fast Vietnamese news summarization and semantic search pipelines at near-zero operating cost.",
+    sources: [
+      { name: "Google AI Blog", url: "https://blog.google" },
+      { name: "The Verge", url: "https://theverge.com" },
+      { name: "Hacker News", url: "https://news.ycombinator.com" },
     ],
-    tldrEn: [
-      "Investment accounts among ages 20–26 grew sharply via automated monthly contributions.",
-      "Advisors still emphasize building a 3–6 month emergency fund before taking market risk.",
-    ],
-    sourceCount: 3,
-    sources: ["CafeF", "Vietcetera", "VnEconomy"],
-    heatScore: 81,
-    publishedAgo: "2h",
-    tier: "HOT",
   },
 ];

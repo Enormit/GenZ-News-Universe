@@ -2,19 +2,47 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Cpu,
+  MapPin,
+  Landmark,
+  Briefcase,
+  Film,
+  Gamepad2,
+  Zap,
+  Brain,
+  Compass,
+  ThumbsUp,
+  ThumbsDown,
+  ArrowRight,
+  ArrowLeft,
+  Check,
+  Sparkles,
+} from "lucide-react";
+import { Navbar } from "@/components/layout/navbar";
+import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
 import { useLocale } from "@/components/providers/locale-provider";
 import { MOCK_STORIES, PLANETS } from "@/lib/mock-data";
-import { Check, Orbit, ThumbsDown, ThumbsUp } from "lucide-react";
 
-type Tone = "TLDR" | "ELI5" | "DEEP";
+const PLANET_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  "ai-tech": Cpu,
+  saigon: MapPin,
+  finance: Landmark,
+  career: Briefcase,
+  culture: Film,
+  gaming: Gamepad2,
+};
+
+type ToneOption = "TLDR" | "ELI5" | "DEEP";
 
 export default function OnboardingPage() {
-  const router = useRouter();
   const { locale, t } = useLocale();
+  const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [selectedPlanets, setSelectedPlanets] = useState<string[]>(["ai-tech", "saigon-life", "career-intern"]);
-  const [tone, setTone] = useState<Tone>("TLDR");
-  const [votes, setVotes] = useState<Record<string, "LIKE" | "SKIP">>({});
+  const [selectedPlanets, setSelectedPlanets] = useState<string[]>(["ai-tech", "saigon", "career"]);
+  const [tone, setTone] = useState<ToneOption>("TLDR");
+  const [swipeIndex, setSwipeIndex] = useState(0);
 
   const togglePlanet = (slug: string) => {
     setSelectedPlanets((prev) =>
@@ -22,215 +50,291 @@ export default function OnboardingPage() {
     );
   };
 
+  const handleSwipe = () => {
+    if (swipeIndex < MOCK_STORIES.length - 1) {
+      setSwipeIndex((i) => i + 1);
+    } else {
+      router.push("/");
+    }
+  };
+
+  const currentStory = MOCK_STORIES[swipeIndex];
+  const sampleStory = MOCK_STORIES[0];
+
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
-      <div className="star-card w-full max-w-2xl p-6 sm:p-10">
-        {/* Progress Header */}
-        <div className="mb-8 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-mono text-xs text-starlight">
-            <Orbit className="h-4 w-4" />
-            <span>ORBIT CALIBRATION • STEP {step}/3</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="text-xs text-zinc-400 hover:text-white"
-          >
-            {t.onboarding.skip}
-          </button>
-        </div>
-
-        <div className="mb-8 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-nebula to-starlight transition-all duration-300"
-            style={{ width: `${(step / 3) * 100}%` }}
-          />
-        </div>
-
-        {/* Step 1: Select Planets */}
-        {step === 1 && (
-          <div>
-            <h1 className="font-display text-2xl font-bold text-white">
-              {t.onboarding.step1Title}
-            </h1>
-            <p className="mt-2 text-sm text-zinc-400">{t.onboarding.step1Desc}</p>
-
-            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {PLANETS.map((planet) => {
-                const active = selectedPlanets.includes(planet.slug);
-                return (
-                  <button
-                    key={planet.slug}
-                    type="button"
-                    onClick={() => togglePlanet(planet.slug)}
-                    className={`flex items-start justify-between rounded-xl border p-4 text-left transition ${
-                      active
-                        ? "border-nebula bg-nebula/15 text-white"
-                        : "border-white/10 bg-white/5 text-zinc-300 hover:border-white/20"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: planet.colorHex }}
-                        />
-                        <span className="font-semibold text-sm">
-                          {locale === "VI" ? planet.nameVi : planet.nameEn}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-xs text-zinc-400">
-                        {locale === "VI" ? planet.descriptionVi : planet.descriptionEn}
-                      </p>
-                    </div>
-                    {active && <Check className="h-4 w-4 shrink-0 text-nebula-glow" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Step 2: Select Default Reading Vibe */}
-        {step === 2 && (
-          <div>
-            <h1 className="font-display text-2xl font-bold text-white">
-              {t.onboarding.step2Title}
-            </h1>
-            <p className="mt-2 text-sm text-zinc-400">{t.onboarding.step2Desc}</p>
-
-            <div className="mt-6 space-y-3">
-              {(
-                [
-                  {
-                    id: "TLDR",
-                    title: "TL;DR 15s",
-                    descVi: "3 gạch đầu dòng ngắn gọn nhất, nắm ý chính trong 15 giây.",
-                    descEn: "3 concise bullet points to capture the core facts in 15 seconds.",
-                  },
-                  {
-                    id: "ELI5",
-                    title: "Giải ngố Gen Z (ELI5)",
-                    descVi: "Giải thích thuật ngữ phức tạp bằng ngôn ngữ đời thường + tác động thực tế.",
-                    descEn: "Plain-language breakdown explaining why it matters to your daily life.",
-                  },
-                  {
-                    id: "DEEP",
-                    title: "Góc nhìn 360° (Deep Dive)",
-                    descVi: "Tách biệt dữ kiện đã kiểm chứng và luồng tranh luận đa chiều từ nhiều nguồn.",
-                    descEn: "Separates verified facts from contrasting perspectives across sources.",
-                  },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTone(item.id)}
-                  className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition ${
-                    tone === item.id
-                      ? "border-starlight bg-starlight/10 text-white"
-                      : "border-white/10 bg-white/5 text-zinc-300 hover:border-white/20"
-                  }`}
-                >
-                  <div>
-                    <p className="font-display text-sm font-bold">{item.title}</p>
-                    <p className="mt-1 text-xs text-zinc-400">
-                      {locale === "VI" ? item.descVi : item.descEn}
-                    </p>
-                  </div>
-                  {tone === item.id && <Check className="h-4 w-4 text-starlight" />}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: 3-Card Calibration */}
-        {step === 3 && (
-          <div>
-            <h1 className="font-display text-2xl font-bold text-white">
-              {t.onboarding.step3Title}
-            </h1>
-            <p className="mt-2 text-sm text-zinc-400">{t.onboarding.step3Desc}</p>
-
-            <div className="mt-6 space-y-3">
-              {MOCK_STORIES.slice(0, 3).map((story) => {
-                const vote = votes[story.id];
-                return (
-                  <div
-                    key={story.id}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-4 sm:flex-row sm:items-center"
-                  >
-                    <p className="text-sm font-medium text-zinc-100">
-                      {locale === "VI" ? story.titleVi : story.titleEn}
-                    </p>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setVotes((v) => ({ ...v, [story.id]: "SKIP" }))}
-                        className={`rounded-lg border px-3 py-1.5 text-xs transition ${
-                          vote === "SKIP"
-                            ? "border-red-500/60 bg-red-500/20 text-red-300"
-                            : "border-white/10 bg-void/60 text-zinc-400 hover:text-white"
-                        }`}
-                      >
-                        <ThumbsDown className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setVotes((v) => ({ ...v, [story.id]: "LIKE" }))}
-                        className={`rounded-lg border px-3 py-1.5 text-xs transition ${
-                          vote === "LIKE"
-                            ? "border-aurora/60 bg-aurora/20 text-aurora"
-                            : "border-white/10 bg-void/60 text-zinc-400 hover:text-white"
-                        }`}
-                      >
-                        <ThumbsUp className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Navigation Footer */}
-        <div className="mt-8 flex items-center justify-between border-t border-white/10 pt-5">
-          {step > 1 ? (
-            <button
-              type="button"
-              onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}
-              className="rounded-xl border border-white/10 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-white/5"
-            >
-              {t.onboarding.back}
-            </button>
-          ) : (
-            <span className="font-mono text-xs text-zinc-500">
-              {selectedPlanets.length} / 3+ selected
+    <div className="relative min-h-screen pb-20">
+      <StarfieldCanvas />
+      <Navbar />
+      <main className="relative z-10 mx-auto max-w-3xl px-4 pt-10 sm:px-6">
+        {/* Progress Stepper */}
+        <div className="mb-8">
+          <div className="mb-3 flex items-center justify-between font-mono text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              {locale === "VI" ? "CÁ NHÂN HÓA" : "PERSONALIZATION"}
             </span>
+            <span>{step} / 3</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[1, 2, 3].map((s) => (
+              <div
+                key={s}
+                className={`h-2 rounded-full transition-colors duration-300 ${
+                  s <= step ? "bg-gradient-to-r from-amber-500 to-cyan-400" : "bg-slate-200 dark:bg-slate-800"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        <AnimatePresence mode="wait">
+          {/* STEP 1: PLANETS */}
+          {step === 1 && (
+            <motion.section
+              key="step1"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.25 }}
+              className="star-card rounded-3xl p-6 sm:p-8"
+            >
+              <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white sm:text-3xl">
+                {t.onboarding.step1Title}
+              </h1>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                {locale === "VI"
+                  ? "Chọn tối thiểu 3 chủ đề để tùy chỉnh bảng tin của bạn."
+                  : "Select at least 3 topics to customize your feed."}
+              </p>
+
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {PLANETS.map((planet) => {
+                  const Icon = PLANET_ICONS[planet.slug] || Sparkles;
+                  const active = selectedPlanets.includes(planet.slug);
+                  return (
+                    <button
+                      key={planet.slug}
+                      type="button"
+                      onClick={() => togglePlanet(planet.slug)}
+                      aria-pressed={active}
+                      className={`flex items-center justify-between rounded-2xl border p-4 text-left transition-all duration-150 cursor-pointer ${
+                        active
+                          ? "border-violet-500 bg-violet-600/12 shadow-md shadow-violet-600/10 dark:bg-violet-500/20"
+                          : "border-slate-200 bg-white hover:border-violet-400 dark:border-slate-800 dark:bg-slate-900/70"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-10 w-10 items-center justify-center rounded-xl text-white"
+                          style={{ backgroundColor: planet.colorHex }}
+                        >
+                          <Icon className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <div>
+                          <p className="font-semibold text-slate-900 dark:text-white">
+                            {locale === "VI" ? planet.nameVi : planet.nameEn}
+                          </p>
+                          <p className="font-mono text-[11px] text-slate-500">/{planet.slug}</p>
+                        </div>
+                      </div>
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full border ${
+                          active
+                            ? "border-violet-600 bg-violet-600 text-white"
+                            : "border-slate-300 dark:border-slate-700"
+                        }`}
+                      >
+                        {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-8 flex items-center justify-between">
+                <span className="font-mono text-xs text-slate-500">
+                  {selectedPlanets.length} / 3 {locale === "VI" ? "tối thiểu" : "minimum"}
+                </span>
+                <button
+                  type="button"
+                  disabled={selectedPlanets.length < 3}
+                  onClick={() => setStep(2)}
+                  className="flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-6 text-sm font-semibold text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                >
+                  <span>{t.onboarding.next}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </motion.section>
           )}
 
-          {step < 3 ? (
-            <button
-              type="button"
-              disabled={step === 1 && selectedPlanets.length < 3}
-              onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3)}
-              className="rounded-xl bg-nebula px-5 py-2 text-xs font-semibold text-white transition hover:bg-nebula/90 disabled:opacity-40"
+          {/* STEP 2: VIBE WITH LIVE PREVIEW */}
+          {step === 2 && (
+            <motion.section
+              key="step2"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.25 }}
+              className="star-card rounded-3xl p-6 sm:p-8"
             >
-              {t.onboarding.continue}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => router.push("/")}
-              className="rounded-xl bg-gradient-to-r from-nebula to-starlight px-6 py-2 text-xs font-semibold text-white transition hover:opacity-90"
-            >
-              {t.onboarding.finish}
-            </button>
+              <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white sm:text-3xl">
+                {t.onboarding.step2Title}
+              </h1>
+
+              <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {[
+                  { id: "TLDR" as ToneOption, icon: Zap, label: "TL;DR 15s" },
+                  {
+                    id: "ELI5" as ToneOption,
+                    icon: Brain,
+                    label: locale === "VI" ? "Giải ngố Gen Z" : "ELI5 Simple",
+                  },
+                  {
+                    id: "DEEP" as ToneOption,
+                    icon: Compass,
+                    label: locale === "VI" ? "Góc nhìn 360°" : "360° Deep-Dive",
+                  },
+                ].map((opt) => {
+                  const Icon = opt.icon;
+                  const active = tone === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTone(opt.id)}
+                      className={`flex flex-col items-start gap-2 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                        active
+                          ? "border-violet-500 bg-violet-600/15 dark:bg-violet-500/20"
+                          : "border-slate-200 bg-white hover:border-violet-400 dark:border-slate-800 dark:bg-slate-900/70"
+                      }`}
+                    >
+                      <Icon className="h-5 w-5 text-violet-600 dark:text-cyan-400" aria-hidden="true" />
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {opt.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Live Preview Box */}
+              <div className="mt-5 rounded-2xl border border-cyan-500/25 bg-cyan-500/5 p-5">
+                <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+                  Live Preview · {locale === "VI" ? sampleStory.title : sampleStory.titleEn}
+                </p>
+                {tone === "TLDR" && (
+                  <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-200">
+                    {(locale === "VI" ? sampleStory.tldrVi : sampleStory.tldrEn).map((b, i) => (
+                      <li key={i}>{b}</li>
+                    ))}
+                  </ul>
+                )}
+                {tone === "ELI5" && (
+                  <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                    {locale === "VI" ? sampleStory.eli5Vi : sampleStory.eli5En}
+                  </p>
+                )}
+                {tone === "DEEP" && (
+                  <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                    {locale === "VI"
+                      ? "Đối chiếu số liệu từ 7 nguồn báo chính thống + góc nhìn chuyên gia về tác động dài hạn tới giao thông đô thị và giá bất động sản khu Đông."
+                      : "Cross-checked facts across 7 verified newsrooms plus urban mobility & real-estate impact analysis."}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-8 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="flex h-11 items-center gap-1.5 rounded-xl border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>{locale === "VI" ? "Quay lại" : "Back"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-6 text-sm font-semibold text-white hover:brightness-110 cursor-pointer"
+                >
+                  <span>{t.onboarding.next}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </motion.section>
           )}
-        </div>
-      </div>
+
+          {/* STEP 3: INTERACTIVE SWIPE CALIBRATION */}
+          {step === 3 && currentStory && (
+            <motion.section
+              key="step3"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.25 }}
+              className="star-card rounded-3xl p-6 sm:p-8"
+            >
+              <div className="mb-5 flex items-center justify-between">
+                <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+                  {t.onboarding.step3Title}
+                </h1>
+                <span className="rounded-lg bg-violet-500/15 px-2.5 py-1 font-mono text-xs font-semibold text-violet-700 dark:text-violet-300">
+                  {swipeIndex + 1} / {MOCK_STORIES.length}
+                </span>
+              </div>
+
+              <motion.div
+                key={currentStory.id}
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                onDragEnd={(_, info) => {
+                  if (Math.abs(info.offset.x) > 90) handleSwipe();
+                }}
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-700/80 dark:bg-slate-900/90 cursor-grab active:cursor-grabbing"
+              >
+                <div className="relative aspect-[16/8] w-full bg-slate-900">
+                  <img
+                    src={currentStory.coverImageUrl}
+                    alt={locale === "VI" ? currentStory.title : currentStory.titleEn}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
+                  <h2 className="absolute bottom-3 left-4 right-4 font-display text-lg font-bold text-white">
+                    {locale === "VI" ? currentStory.title : currentStory.titleEn}
+                  </h2>
+                </div>
+                <div className="p-5">
+                  <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                    {locale === "VI" ? currentStory.eli5Vi : currentStory.eli5En}
+                  </p>
+                </div>
+              </motion.div>
+
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={handleSwipe}
+                  className="flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 transition-colors hover:border-red-500 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                >
+                  <ThumbsDown className="h-4 w-4" aria-hidden="true" />
+                  <span>{locale === "VI" ? "Bỏ qua" : "Skip"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSwipe}
+                  className="flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 text-sm font-semibold text-white shadow-md transition-all hover:brightness-110 cursor-pointer"
+                >
+                  <ThumbsUp className="h-4 w-4" aria-hidden="true" />
+                  <span>{locale === "VI" ? "Quan tâm" : "Interested"}</span>
+                </button>
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
+      </main>
     </div>
   );
 }

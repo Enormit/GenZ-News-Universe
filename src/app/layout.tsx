@@ -1,40 +1,57 @@
-import type { Metadata } from "next";
-import { Be_Vietnam_Pro, Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Space_Grotesk, Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { LocaleProvider } from "@/components/providers/locale-provider";
-
-const beVietnam = Be_Vietnam_Pro({
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-be-vietnam",
-});
+import { ThemeProvider } from "@/components/providers/theme-provider";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   weight: ["500", "600", "700"],
   variable: "--font-space-grotesk",
+  display: "swap",
+});
+
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-be-vietnam",
+  display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600"],
   variable: "--font-jetbrains-mono",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "GenZ News Universe — AI Multi-Source News Platform",
   description:
-    "Serverless AI news aggregation platform with multi-source clustering, Vietnamese/Telex search, QR friend tagging, and enterprise security.",
+    "Nền tảng tổng hợp, giải mã và cá nhân hóa tin tức đa nguồn bằng AI cho Gen Z theo phong cách vũ trụ.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#05060D",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html
       lang="vi"
-      className={`dark ${beVietnam.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${spaceGrotesk.variable} ${beVietnamPro.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
     >
-      <body className="min-h-screen font-sans">
-        <LocaleProvider>{children}</LocaleProvider>
+      <body className="cosmic-bg font-sans antialiased selection:bg-nebula/30 selection:text-white">
+        <ThemeProvider>
+          <LocaleProvider>{children}</LocaleProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
