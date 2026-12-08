@@ -1,0 +1,117 @@
+<mxfile host="app.diagrams.net" agent="GenZ News Universe Architect" version="24.7.17">
+  <!-- TAB 1: HIGH-LEVEL SYSTEM ARCHITECTURE (CLEAN EXECUTIVE VIEW) -->
+  <diagram id="arch-clean" name="1. High-Level Architecture">
+    <mxGraphModel dx="1420" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="t1" value="GENZ NEWS UNIVERSE — HIGH-LEVEL SERVERLESS ARCHITECTURE" style="text;html=1;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="300" y="20" width="800" height="36" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 1: Clients -->
+        <mxCell id="u_web" value="Web / Mobile PWA&#xa;(Next.js 15 + Tailwind)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;strokeWidth=2;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="360" y="85" width="260" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="u_admin" value="Admin Mission Control&#xa;(RBAC Dashboard)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=2;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="760" y="85" width="260" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 2: Edge & Core API -->
+        <mxCell id="edge_box" value="VERCEL EDGE / SERVERLESS API (TypeScript)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#64748B;strokeWidth=1.5;fontStyle=1;rounded=1;startSize=30;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="80" y="210" width="840" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="m_auth" value="Auth &amp; Security&#xa;OAuth • 2FA • Devices" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=1.5;fontStyle=1;fontSize=12;" vertex="1" parent="edge_box">
+          <mxGeometry x="30" y="50" width="175" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="m_news" value="Feed &amp; AI Service&#xa;Content Gate • SSE Chat" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=1.5;fontStyle=1;fontSize=12;" vertex="1" parent="edge_box">
+          <mxGeometry x="230" y="50" width="180" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="m_social" value="Social &amp; Share&#xa;QR • Tags • OG Card" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7C3AED;strokeWidth=1.5;fontStyle=1;fontSize=12;" vertex="1" parent="edge_box">
+          <mxGeometry x="435" y="50" width="175" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="m_admin" value="Admin &amp; CRUD&#xa;Sources • Moderation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DC2626;strokeWidth=1.5;fontStyle=1;fontSize=12;" vertex="1" parent="edge_box">
+          <mxGeometry x="635" y="50" width="175" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 2B: Background Workers -->
+        <mxCell id="cron_box" value="SERVERLESS CRON WORKERS (QStash / CF)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#ECFEFF;strokeColor=#0891B2;strokeWidth=1.5;fontStyle=1;rounded=1;startSize=30;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="960" y="210" width="360" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="w_jobs" value="1. News Crawler (30m)&#xa;2. Data Tiering Compactor (Daily)&#xa;3. Hot News &amp; 90d Pass Mailer (Daily)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0891B2;strokeWidth=1.5;fontSize=12;align=left;spacingLeft=12;" vertex="1" parent="cron_box">
+          <mxGeometry x="25" y="45" width="310" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 3: Polyglot Data -->
+        <mxCell id="data_box" value="POLYGLOT DATA LAYER ($0 FREE TIER)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=1.5;fontStyle=1;rounded=1;startSize=30;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="80" y="430" width="840" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="d_pg" value="Neon PostgreSQL + pgvector&#xa;Core DB &amp; 14d Hot Vectors" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="data_box">
+          <mxGeometry x="35" y="45" width="235" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="d_rd" value="Upstash Redis&#xa;Sessions • Cache • Rate Limit" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#FFFFFF;strokeColor=#DC2626;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="data_box">
+          <mxGeometry x="305" y="45" width="230" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="d_r2" value="Cloudflare R2 (S3)&#xa;Avatars &amp; Cold Archive (.gz)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#FFFFFF;strokeColor=#D97706;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="data_box">
+          <mxGeometry x="570" y="45" width="235" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 3B: External Services -->
+        <mxCell id="ext_box" value="EXTERNAL PROVIDERS" style="swimlane;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;strokeWidth=1.5;fontStyle=1;rounded=1;startSize=30;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="960" y="430" width="360" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="e_gem" value="Google Gemini API&#xa;Summarize • Embed • Chat" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=1.5;fontStyle=1;fontSize=12;" vertex="1" parent="ext_box">
+          <mxGeometry x="25" y="45" width="150" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="e_res" value="Resend / OAuth / RSS&#xa;Email • Social • Feeds" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=1.5;fontStyle=1;fontSize=12;" vertex="1" parent="ext_box">
+          <mxGeometry x="190" y="45" width="145" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- Clean Edges -->
+        <mxCell id="a1" value="HTTPS / SSE" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2;strokeColor=#4F46E5;fontSize=11;" edge="1" parent="1" source="u_web" target="edge_box"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="a2" value="RBAC API" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2;strokeColor=#DC2626;fontSize=11;" edge="1" parent="1" source="u_admin" target="edge_box"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="a3" value="SQL / Vector" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2;strokeColor=#059669;fontSize=11;" edge="1" parent="1" source="edge_box" target="d_pg"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="a4" value="Sub-ms State" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2;strokeColor=#DC2626;fontSize=11;" edge="1" parent="1" source="edge_box" target="d_rd"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="a5" value="Presigned URL" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2;strokeColor=#D97706;fontSize=11;" edge="1" parent="1" source="edge_box" target="d_r2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="a6" value="Read / Write" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2;strokeColor=#0891B2;fontSize=11;" edge="1" parent="1" source="cron_box" target="data_box"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="a7" value="AI &amp; Feeds" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2;strokeColor=#EA580C;fontSize=11;" edge="1" parent="1" source="cron_box" target="ext_box"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- TAB 2: DATA LIFECYCLE TIERING (CLEAN FLOW) -->
+  <diagram id="data-lifecycle" name="2. Data Lifecycle (Hot-Warm-Cold)">
+    <mxGraphModel dx="1420" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="650" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="t2" value="DATA LIFECYCLE &amp; STORAGE TIERING — GIỮ NEON DB &lt; 150MB VĨNH VIỄN" style="text;html=1;align=center;verticalAlign=middle;fontSize=19;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="250" y="30" width="900" height="36" as="geometry" />
+        </mxCell>
+
+        <mxCell id="st0" value="STAGE 0: INGESTION&#xa;━━━━━━━━━━━━━━━━━━&#xa;Redis URL Dedup&#xa;Gemini Summarize&#xa;DROP Raw HTML (-90%)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;strokeWidth=2;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="60" y="160" width="240" height="140" as="geometry" />
+        </mxCell>
+
+        <mxCell id="st1" value="STAGE 1: HOT TIER&#xa;(Ngày 0 – 14)&#xa;━━━━━━━━━━━━━━━━━━&#xa;Neon PG + pgvector&#xa;Text + 768-dim Vector&#xa;(~25 MB)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=2;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="390" y="160" width="250" height="140" as="geometry" />
+        </mxCell>
+
+        <mxCell id="st2" value="STAGE 2: WARM TIER&#xa;(Ngày 15 – 60)&#xa;━━━━━━━━━━━━━━━━━━&#xa;Neon PG (Text Only)&#xa;SET embedding = NULL&#xa;(-75% DB Size | ~60 MB)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=2;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="730" y="160" width="250" height="140" as="geometry" />
+        </mxCell>
+
+        <mxCell id="st3" value="STAGE 3: COLD ARCHIVE&#xa;(Sau 60 ngày)&#xa;━━━━━━━━━━━━━━━━━━&#xa;Cloudflare R2 (.json.gz)&#xa;On-demand Read (50ms)&#xa;(10 GB Free)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1070" y="160" width="260" height="140" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e01" value="New Story" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2.5;strokeColor=#0284C7;fontStyle=1;fontSize=12;" edge="1" parent="1" source="st0" target="st1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" value="Day 15 Cron" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2.5;strokeColor=#D97706;fontStyle=1;fontSize=12;" edge="1" parent="1" source="st1" target="st2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e23" value="Day 60 Cron" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=2.5;strokeColor=#2563EB;fontStyle=1;fontSize=12;" edge="1" parent="1" source="st2" target="st3"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

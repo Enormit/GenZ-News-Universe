@@ -1,0 +1,222 @@
+<mxfile host="app.diagrams.net" agent="GenZ News Universe Architect" version="24.7.17">
+
+  <!-- TAB 1: LOGIN + OAUTH + 2FA TOTP + DEVICE TRACKING -->
+  <diagram id="seq-01-login-2fa" name="1. Login, OAuth &amp; 2FA">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t1" value="FEATURE 1: ĐĂNG NHẬP (EMAIL / OAUTH) + 2FA TOTP + GHI NHẬN THIẾT BỊ" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="220" y="15" width="900" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="a1" value="Client (Browser)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="80" y="60" width="140" height="620" as="geometry" /></mxCell>
+        <mxCell id="a2" value="Auth API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="340" y="60" width="140" height="620" as="geometry" /></mxCell>
+        <mxCell id="a3" value="Neon PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="600" y="60" width="150" height="620" as="geometry" /></mxCell>
+        <mxCell id="a4" value="Upstash Redis" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="870" y="60" width="140" height="620" as="geometry" /></mxCell>
+        <mxCell id="a5" value="Resend Mailer" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1120" y="60" width="140" height="620" as="geometry" /></mxCell>
+
+        <mxCell id="m1" value="1. POST /auth/login (Credentials / OAuth Token + User-Agent)" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="130" as="sourcePoint" /><mxPoint x="410" y="130" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m2" value="2. Verify Argon2id / OAuth &amp; check user_2fa" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="180" as="sourcePoint" /><mxPoint x="675" y="180" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m3" value="3. [Nếu bật 2FA] Lưu temp_2fa_token (TTL 5 phút)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="230" as="sourcePoint" /><mxPoint x="940" y="230" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m4" value="4. Yêu cầu nhập 6 số OTP từ Google Authenticator" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="280" as="sourcePoint" /><mxPoint x="150" y="280" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m5" value="5. POST /auth/2fa/verify (tempToken + 6-digit OTP)" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="340" as="sourcePoint" /><mxPoint x="410" y="340" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m6" value="6. Giải mã AES-256 Secret, xác thực OTP -&gt; INSERT user_sessions (OS, Browser, IP)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="400" as="sourcePoint" /><mxPoint x="675" y="400" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m7" value="7. SADD session:active:&lt;userId&gt; &lt;sessionId&gt;" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="460" as="sourcePoint" /><mxPoint x="940" y="460" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m8" value="8. [Nếu thiết bị lạ] Gửi Email cảnh báo đăng nhập mới" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#EA580C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="520" as="sourcePoint" /><mxPoint x="1190" y="520" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m9" value="9. Set HttpOnly Cookies + Trả { onboardingCompleted, passwordExpired90d }" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="410" y="585" as="sourcePoint" /><mxPoint x="150" y="585" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- TAB 2: REMOTE LOGOUT DEVICES & 90-DAY PASSWORD POLICY -->
+  <diagram id="seq-02-security" name="2. Remote Logout &amp; 90d Password">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t2" value="FEATURE 2: ĐĂNG XUẤT THIẾT BỊ KHÁC TỨC THÌ &amp; CHÍNH SÁCH ĐỔI MẬT KHẨU 90 NGÀY" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="200" y="15" width="950" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="b1" value="User (Thiết bị chính)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="80" y="60" width="150" height="630" as="geometry" /></mxCell>
+        <mxCell id="b2" value="Security API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="350" y="60" width="140" height="630" as="geometry" /></mxCell>
+        <mxCell id="b3" value="Neon PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="620" y="60" width="150" height="630" as="geometry" /></mxCell>
+        <mxCell id="b4" value="Upstash Redis" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="890" y="60" width="140" height="630" as="geometry" /></mxCell>
+        <mxCell id="b5" value="Thiết bị lạ (Bị đá)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1140" y="60" width="140" height="630" as="geometry" /></mxCell>
+
+        <mxCell id="bm1" value="1. PATCH /auth/password (oldPass, newPass, logoutOthers=true)" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="155" y="130" as="sourcePoint" /><mxPoint x="420" y="130" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="bm2" value="2. Kiểm tra password_history (không trùng 3 pass gần nhất)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="420" y="185" as="sourcePoint" /><mxPoint x="695" y="185" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="bm3" value="3. UPDATE users SET password_hash, password_changed_at = NOW()" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="420" y="245" as="sourcePoint" /><mxPoint x="695" y="245" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="bm4" value="4. DELETE /auth/sessions/others -&gt; Đánh dấu revoked_at trong user_sessions" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="420" y="310" as="sourcePoint" /><mxPoint x="695" y="310" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="bm5" value="5. SREM session:active:&lt;userId&gt; &lt;otherSessionIds&gt; (Thu hồi ngay lập tức)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="420" y="375" as="sourcePoint" /><mxPoint x="960" y="375" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="bm6" value="6. Trả về 200 OK (Reset bộ đếm 90 ngày + Đã đăng xuất thiết bị khác)" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="420" y="435" as="sourcePoint" /><mxPoint x="155" y="435" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="bm7" value="7. Thiết bị khác gọi bất kỳ API nào" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#B91C1C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1210" y="510" as="sourcePoint" /><mxPoint x="420" y="510" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="bm8" value="8. SISMEMBER session:active:&lt;userId&gt; -&gt; FALSE -&gt; Trả 401 Force Logout!" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#B91C1C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="420" y="575" as="sourcePoint" /><mxPoint x="1210" y="575" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- TAB 3: ONBOARDING 30S PERSONALIZATION -->
+  <diagram id="seq-03-onboarding" name="3. Onboarding Personalization">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="720" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t3" value="FEATURE 3: KHẢO SÁT ONBOARDING 30S (KHỞI TẠO USER TASTE VECTOR — GIẢI BÀI TOÁN COLD-START)" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="150" y="15" width="1050" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c1" value="New User (/onboarding)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="90" y="60" width="160" height="580" as="geometry" /></mxCell>
+        <mxCell id="c2" value="Onboarding API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="380" y="60" width="150" height="580" as="geometry" /></mxCell>
+        <mxCell id="c3" value="Google Gemini API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="680" y="60" width="160" height="580" as="geometry" /></mxCell>
+        <mxCell id="c4" value="Neon PG + pgvector" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="980" y="60" width="160" height="580" as="geometry" /></mxCell>
+
+        <mxCell id="cm1" value="1. Bước 1-3: Chọn Hành tinh + Vibe đọc tin + Quẹt 3 thẻ mẫu -&gt; POST /me/onboarding" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="170" y="140" as="sourcePoint" /><mxPoint x="455" y="140" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="cm2" value="2. Lấy Vector 768-dim của 3 bài mẫu user vừa quẹt Phải/Trái" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="455" y="210" as="sourcePoint" /><mxPoint x="1060" y="210" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="cm3" value="3. Embed mô tả các Hành tinh đã chọn (text-embedding-004)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#EA580C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="455" y="280" as="sourcePoint" /><mxPoint x="760" y="280" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="cm4" value="4. Tính trung bình có trọng số -&gt; user_interest_embedding (768-dim)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#7C3AED;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="455" y="345" as="sourcePoint" /><mxPoint x="455" y="385" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="cm5" value="5. Lưu user_planets, preferred_tone, embedding &amp; onboarding_completed = TRUE" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="455" y="440" as="sourcePoint" /><mxPoint x="1060" y="440" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="cm6" value="6. Truy vấn Feed For-You (0.5 Vector + 0.3 Heat + 0.2 Recency) -&gt; Chuyển vào Trang chủ" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="455" y="530" as="sourcePoint" /><mxPoint x="170" y="530" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- TAB 4: AUTO NEWS CRAWLER + GEMINI CLUSTERING + DATA TIERING -->
+  <diagram id="seq-04-crawler" name="4. AI Crawler &amp; Data Tiering">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t4" value="FEATURE 4: CRON CÀO TIN TỰ ĐỘNG + GEMINI GOM CỤM + VÒNG ĐỜI DỮ LIỆU (HOT-WARM-COLD)" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="150" y="15" width="1050" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="d1" value="Cron Worker" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFEFF;strokeColor=#0891B2;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="70" y="60" width="130" height="630" as="geometry" /></mxCell>
+        <mxCell id="d2" value="RSS / HN / Reddit" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="300" y="60" width="140" height="630" as="geometry" /></mxCell>
+        <mxCell id="d3" value="Upstash Redis" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="540" y="60" width="140" height="630" as="geometry" /></mxCell>
+        <mxCell id="d4" value="Google Gemini API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="790" y="60" width="150" height="630" as="geometry" /></mxCell>
+        <mxCell id="d5" value="Neon PG / R2" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1060" y="60" width="150" height="630" as="geometry" /></mxCell>
+
+        <mxCell id="dm1" value="1. [Mỗi 30p] Fetch bài mới từ danh sách nguồn active" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="135" y="130" as="sourcePoint" /><mxPoint x="370" y="130" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="dm2" value="2. SISMEMBER url:seen &lt;hash&gt; (Loại bài trùng trong 1ms)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="135" y="190" as="sourcePoint" /><mxPoint x="610" y="190" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="dm3" value="3. Tạo Embedding 768-dim cho bài mới" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#EA580C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="135" y="250" as="sourcePoint" /><mxPoint x="865" y="250" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="dm4" value="4. Tìm Cụm tin tương đồng (Cosine &gt; 0.85 trong 72h)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="135" y="310" as="sourcePoint" /><mxPoint x="1135" y="310" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="dm5" value="5. [Sự kiện mới] Gọi Gemini Flash xuất JSON 3 văn phong -&gt; Vứt bỏ HTML thô!" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#EA580C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="135" y="375" as="sourcePoint" /><mxPoint x="865" y="375" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="dm6" value="6. Upsert story_clusters (tier=HOT) + gắn link nguồn vào source_articles" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="135" y="440" as="sourcePoint" /><mxPoint x="1135" y="440" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="dm7" value="7. Cập nhật bảng xếp hạng độ nóng (ZADD leaderboard:hot)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="135" y="500" as="sourcePoint" /><mxPoint x="610" y="500" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="dm8" value="8. [02:00 AM hằng ngày] Prune Vector &gt;14d (WARM) &amp; Nén gzip đẩy sang Cloudflare R2 &gt;60d (COLD)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#2563EB;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="135" y="575" as="sourcePoint" /><mxPoint x="1135" y="575" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- TAB 5: CONTENT GATE & AI CHAT STREAMING -->
+  <diagram id="seq-05-content-gate" name="5. Content Gate &amp; AI Chat">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="720" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t5" value="FEATURE 5: GIỚI HẠN NỘI DUNG (SERVER-SIDE CONTENT GATE) &amp; HỎI AI STREAMING (SSE)" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="180" y="15" width="980" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" value="Guest / User" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="80" y="60" width="140" height="590" as="geometry" /></mxCell>
+        <mxCell id="e2" value="Story &amp; AI API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="340" y="60" width="150" height="590" as="geometry" /></mxCell>
+        <mxCell id="e3" value="Upstash Redis" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="610" y="60" width="140" height="590" as="geometry" /></mxCell>
+        <mxCell id="e4" value="Neon PG / R2" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="870" y="60" width="140" height="590" as="geometry" /></mxCell>
+        <mxCell id="e5" value="Google Gemini API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1120" y="60" width="150" height="590" as="geometry" /></mxCell>
+
+        <mxCell id="em1" value="1. GET /api/stories/:slug" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="130" as="sourcePoint" /><mxPoint x="415" y="130" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="em2" value="2. Đọc bài từ Neon PG (nếu tier=COLD thì đọc file .gz từ R2)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="185" as="sourcePoint" /><mxPoint x="940" y="185" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="em3" value="3. [Nếu Guest] Tăng bộ đếm guest:quota:&lt;ipHash&gt;:&lt;date&gt; (tối đa 3 bài/ngày)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="245" as="sourcePoint" /><mxPoint x="680" y="245" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="em4" value="4. [Guest] Cắt bỏ nội dung sâu ngay trên Server -&gt; Trả { gated: true, preview } (Chống F12!)" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="305" as="sourcePoint" /><mxPoint x="150" y="305" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="em5" value="5. [Đã Login] POST /api/stories/:id/chat (Hỏi thêm về vụ việc)" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="395" as="sourcePoint" /><mxPoint x="415" y="395" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="em6" value="6. Check Rate Limit trên Redis (10 lượt/ngày/User) &amp; Lấy Server Gemini Key" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="450" as="sourcePoint" /><mxPoint x="680" y="450" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="em7" value="7. Gửi ngữ cảnh Cụm tin + Nguồn trích dẫn -&gt; Gemini Flash Stream" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#EA580C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="510" as="sourcePoint" /><mxPoint x="1195" y="510" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="em8" value="8. Trả SSE Streaming từng chữ kèm trích dẫn [1], [2] &amp; lưu story_chat_messages" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="575" as="sourcePoint" /><mxPoint x="150" y="575" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- TAB 6: QR & USERNAME FRIEND CONNECT -->
+  <diagram id="seq-06-friends" name="6. QR &amp; Username Friends">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t6" value="FEATURE 6: KẾT BẠN QUA MÃ QR / @USERNAME ĐỘC NHẤT / USER ID (ZP-XXXXXX)" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="220" y="15" width="900" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="f1" value="User A" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="100" y="60" width="140" height="560" as="geometry" /></mxCell>
+        <mxCell id="f2" value="Friends API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="400" y="60" width="150" height="560" as="geometry" /></mxCell>
+        <mxCell id="f3" value="Neon PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="720" y="60" width="150" height="560" as="geometry" /></mxCell>
+        <mxCell id="f4" value="User B" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1040" y="60" width="140" height="560" as="geometry" /></mxCell>
+
+        <mxCell id="fm1" value="1. Quét mã QR của User B (hoặc GET /users/search?q=@minh_dev | ZP-849201)" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="170" y="140" as="sourcePoint" /><mxPoint x="475" y="140" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="fm2" value="2. Tìm User B qua B-Tree Index (public_id / username) -&gt; Trả thẻ Profile B" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="475" y="205" as="sourcePoint" /><mxPoint x="795" y="205" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="fm3" value="3. POST /friends/requests { addresseeId: B }" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="170" y="275" as="sourcePoint" /><mxPoint x="475" y="275" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="fm4" value="4. INSERT friendships (status = PENDING) + INSERT notifications (FRIEND_REQUEST)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="475" y="340" as="sourcePoint" /><mxPoint x="795" y="340" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="fm5" value="5. Hiển thị thông báo lời mời kết bạn từ User A" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#D97706;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="475" y="405" as="sourcePoint" /><mxPoint x="1110" y="405" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="fm6" value="6. User B bấm Chấp nhận -&gt; PATCH /friends/requests/:id { status: ACCEPTED }" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#D97706;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1110" y="475" as="sourcePoint" /><mxPoint x="475" y="475" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="fm7" value="7. Cập nhật ACCEPTED -&gt; Hai bên có thể Tag nhau vào Tin Hot!" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="475" y="545" as="sourcePoint" /><mxPoint x="170" y="545" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- TAB 7: TAG FRIENDS + PRIVATE THREAD + COSMIC SHARE CARD -->
+  <diagram id="seq-07-tag-share" name="7. Tag Friends &amp; Share Card">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="720" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t7" value="FEATURE 7: TAG BẠN BÈ VÀO TIN HOT (PRIVATE FRIEND THREAD) &amp; XUẤT COSMIC SHARE CARD 9:16" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="150" y="15" width="1050" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="g1" value="User A (Tagger)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="80" y="60" width="140" height="580" as="geometry" /></mxCell>
+        <mxCell id="g2" value="Social / OG API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="350" y="60" width="150" height="580" as="geometry" /></mxCell>
+        <mxCell id="g3" value="Neon PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="640" y="60" width="150" height="580" as="geometry" /></mxCell>
+        <mxCell id="g4" value="@vercel/og &amp; R2" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#D97706;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="900" y="60" width="140" height="580" as="geometry" /></mxCell>
+        <mxCell id="g5" value="User B (Friend)" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1140" y="60" width="140" height="580" as="geometry" /></mxCell>
+
+        <mxCell id="gm1" value="1. POST /stories/:id/tags { friendIds: [B], note: 'Ê vụ này căng!' }" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="135" as="sourcePoint" /><mxPoint x="425" y="135" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="gm2" value="2. Xác thực bạn bè ACCEPTED -&gt; INSERT story_tags + notifications" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="425" y="195" as="sourcePoint" /><mxPoint x="715" y="195" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="gm3" value="3. Bắn thông báo 'A vừa tag bạn vào tin hot' -&gt; Mở Private Friend Thread" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#D97706;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="425" y="260" as="sourcePoint" /><mxPoint x="1210" y="260" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="gm4" value="4. User B bấm vào thông báo -&gt; Đọc tin &amp; nhắn trả lời riêng tư với A ngay dưới bài" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#D97706;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1210" y="330" as="sourcePoint" /><mxPoint x="425" y="330" as="targetPoint" /></mxGeometry></mxCell>
+
+        <mxCell id="gm5" value="5. [Xuất Story] GET /api/stories/:id/share-card" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="425" as="sourcePoint" /><mxPoint x="425" y="425" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="gm6" value="6. Render ảnh dọc 9:16 (Tiêu đề + 3 dòng TL;DR + QR) &amp; Cache lên R2" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#D97706;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="425" y="490" as="sourcePoint" /><mxPoint x="970" y="490" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="gm7" value="7. Trả ảnh PNG sẵn sàng tải về / Up Story IG, Facebook, Zalo" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="425" y="555" as="sourcePoint" /><mxPoint x="150" y="555" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- TAB 8: INACTIVE EMAIL RE-ENGAGEMENT & ADMIN CRUD -->
+  <diagram id="seq-08-mail-admin" name="8. Hot Mail &amp; Admin CRUD">
+    <mxGraphModel dx="1400" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1350" pageHeight="720" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t8" value="FEATURE 8: EMAIL NHẮC TIN HOT (OFFLINE &gt;= 3 NGÀY) &amp; ADMIN QUẢN LÝ NGUỒN TIN (RBAC)" style="text;html=1;align=center;fontSize=16;fontStyle=1;fontColor=#0F172A;" vertex="1" parent="1">
+          <mxGeometry x="150" y="15" width="1050" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="h1" value="Cron 08:00 AM /&#xa;Admin User" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="80" y="60" width="140" height="580" as="geometry" /></mxCell>
+        <mxCell id="h2" value="Reminder / Admin API" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="360" y="60" width="160" height="580" as="geometry" /></mxCell>
+        <mxCell id="h3" value="Neon PostgreSQL" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="660" y="60" width="150" height="580" as="geometry" /></mxCell>
+        <mxCell id="h4" value="Resend Mailer" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#EA580C;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="940" y="60" width="140" height="580" as="geometry" /></mxCell>
+        <mxCell id="h5" value="Inactive User Inbox" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;size=40;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="1160" y="60" width="140" height="580" as="geometry" /></mxCell>
+
+        <mxCell id="hm1" value="1. [08:00 AM Cron] POST /cron/reminders" style="endArrow=block;html=1;strokeWidth=1.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="135" as="sourcePoint" /><mxPoint x="440" y="135" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="hm2" value="2. Quét User offline &gt;= 3 ngày (chưa gửi trong 7 ngày) + Top 3 tin hot theo Vector" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="440" y="195" as="sourcePoint" /><mxPoint x="735" y="195" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="hm3" value="3. Render mẫu Cosmic React Email &amp; gửi qua Resend (+ 1-Click Unsubscribe)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#EA580C;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="440" y="255" as="sourcePoint" /><mxPoint x="1010" y="255" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="hm4" value="4. Nhận Mail '🚀 3 vụ Supernova trên Hành tinh bạn theo dõi!'" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#4F46E5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1010" y="315" as="sourcePoint" /><mxPoint x="1230" y="315" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="hm5" value="5. [Admin] POST /admin/sources (Thêm nguồn RSS mới / Ghim bài Hero)" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="420" as="sourcePoint" /><mxPoint x="440" y="420" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="hm6" value="6. Kiểm tra RBAC (role === ADMIN) -&gt; INSERT sources + Ghi audit_logs" style="endArrow=block;html=1;strokeWidth=1.5;strokeColor=#059669;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="440" y="485" as="sourcePoint" /><mxPoint x="735" y="485" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="hm7" value="7. Trả 201 Created &amp; Cập nhật biểu đồ Mission Control Dashboard" style="endArrow=open;dashed=1;html=1;strokeWidth=1.5;strokeColor=#DC2626;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="440" y="550" as="sourcePoint" /><mxPoint x="150" y="550" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+</mxfile>
