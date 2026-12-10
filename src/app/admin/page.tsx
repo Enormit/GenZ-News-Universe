@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Users,
   Newspaper,
@@ -10,7 +11,10 @@ import {
   KeyRound,
   Plus,
   CheckCircle2,
+  AlertCircle,
   Shield,
+  Zap,
+  Lock,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -24,66 +28,184 @@ import {
 import { Navbar } from "@/components/layout/navbar";
 import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useAuth } from "@/components/providers/auth-provider";
+
+interface SourceRow {
+  id: string;
+  name: string;
+  url: string;
+  planetSlug: string;
+  active: boolean;
+  lastStatus: string;
+  articleCount: number;
+}
+
+interface AiKeyStatus {
+  configured: boolean;
+  source: "admin_encrypted" | "env" | "none";
+  maskedKey: string | null;
+  aiCallsToday: number;
+  lastSyncedAt: string | null;
+  storiesCount: number;
+}
 
 const CHART_DATA = [
-  { day: "T2", reads: 1240, stories: 42 },
-  { day: "T3", reads: 1680, stories: 51 },
-  { day: "T4", reads: 1510, stories: 46 },
-  { day: "T5", reads: 2190, stories: 64 },
-  { day: "T6", reads: 2640, stories: 72 },
-  { day: "T7", reads: 3120, stories: 85 },
-  { day: "CN", reads: 2890, stories: 78 },
-];
-
-const INITIAL_SOURCES = [
-  { id: "s1", name: "VnExpress", url: "https://vnexpress.net/rss/tin-moi-nhat.rss", status: "200 OK", active: true, count: 148 },
-  { id: "s2", name: "Tuổi Trẻ", url: "https://tuoitre.vn/rss/tin-moi-nhat.rss", status: "200 OK", active: true, count: 112 },
-  { id: "s3", name: "GenK Tech", url: "https://genk.vn/rss/home.rss", status: "200 OK", active: true, count: 86 },
-  { id: "s4", name: "Hacker News", url: "https://hnrss.org/frontpage", status: "200 OK", active: true, count: 64 },
+  { day: "T2", reads: 1240 },
+  { day: "T3", reads: 1680 },
+  { day: "T4", reads: 1510 },
+  { day: "T5", reads: 2190 },
+  { day: "T6", reads: 2640 },
+  { day: "T7", reads: 3120 },
+  { day: "CN", reads: 2890 },
 ];
 
 export default function AdminPage() {
   const { locale } = useLocale();
-  const [sources, setSources] = useState(INITIAL_SOURCES);
+  const { user, loading: authLoading, refreshAuth } = useAuth();
+  const [sources, setSources] = useState<SourceRow[]>([]);
+  const [keyStatus, setKeyStatus] = useState<AiKeyStatus | null>(null);
   const [newSourceName, setNewSourceName] = useState("");
   const [newSourceUrl, setNewSourceUrl] = useState("");
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
-  const [keyUpdated, setKeyUpdated] = useState(false);
+  const [keyMessage, setKeyMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [reclassifying, setReclassifying] = useState(false);
+  const [testingKey, setTestingKey] = useState(false);
 
-  const toggleSource = (id: string) => {
-    setSources((prev) => prev.map((s) => (s.id === id ? { ...s, active: !s.active } : s)));
+  const loadAdminData = async () => {
+    const [keyRes, srcRes] = await Promise.all([
+      fetch("/api/admin/ai-key").then((r) => r.json()),
+      fetch("/api/admin/sources").then((r) => r.json()),
+    ]);
+    if (keyRes?.success) setKeyStatus(keyRes.data);
+    if (srcRes?.success) setSources(srcRes.data);
   };
 
-  const addSource = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (user?.role === "ADMIN") {
+      loadAdminData().catch(() => {});
+    }
+  }, [user]);
+
+  const loginAsDemoAdmin = async () => {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ demo: "admin" }),
+    }).then((r) => r.json());
+    if (res?.success) {
+      await refreshAuth();
+    }
+  };
+
+  const toggleSource = async (id: string) => {
+    const res = await fetch("/api/admin/sources", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).then((r) => r.json());
+    if (res?.success) setSources(res.data);
+  };
+
+  const addSource = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSourceName.trim() || !newSourceUrl.trim()) return;
-    setSources((prev) => [
-      {
-        id: `s-${Date.now()}`,
-        name: newSourceName.trim(),
-        url: newSourceUrl.trim(),
-        status: "PENDING",
-        active: true,
-        count: 0,
-      },
-      ...prev,
-    ]);
-    setNewSourceName("");
-    setNewSourceUrl("");
+    const res = await fetch("/api/admin/sources", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newSourceName.trim(), url: newSourceUrl.trim() }),
+    }).then((r) => r.json());
+    if (res?.success) {
+      setSources((prev) => [res.data, ...prev]);
+      setNewSourceName("");
+      setNewSourceUrl("");
+    }
   };
 
-  const handleSync = () => {
+  const handleSync = async () => {
     setSyncing(true);
-    setTimeout(() => setSyncing(false), 1000);
+    setSyncMessage(null);
+    try {
+      const res = await fetch("/api/crawler/sync", { method: "POST" }).then((r) => r.json());
+      if (res?.success) {
+        setSources(res.data.sources);
+        setSyncMessage(
+          locale === "VI"
+            ? `Đã quét ${res.data.sourcesScanned} nguồn · Thêm ${res.data.newStoriesAdded} bài mới (${res.data.aiSummarizedCount} bài tóm tắt bằng Gemini).`
+            : `Scanned ${res.data.sourcesScanned} sources · Added ${res.data.newStoriesAdded} stories (${res.data.aiSummarizedCount} summarized by Gemini).`
+        );
+        await loadAdminData();
+      }
+    } finally {
+      setSyncing(false);
+    }
   };
 
-  const updateKey = (e: React.FormEvent) => {
+  const handleReclassify = async () => {
+    setReclassifying(true);
+    setSyncMessage(null);
+    try {
+      const res = await fetch("/api/admin/reclassify", { method: "POST" }).then((r) => r.json());
+      if (res?.success) {
+        setSyncMessage(
+          locale === "VI"
+            ? `Đã kiểm tra ${res.data.totalChecked} tin · Cập nhật lại chủ đề cho ${res.data.updatedCount} tin.`
+            : `Checked ${res.data.totalChecked} stories · Reclassified ${res.data.updatedCount} stories.`
+        );
+        await loadAdminData();
+      } else {
+        setSyncMessage(res?.error || (locale === "VI" ? "Phân loại lại thất bại." : "Reclassification failed."));
+      }
+    } finally {
+      setReclassifying(false);
+    }
+  };
+
+  const updateKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!geminiKeyInput.trim()) return;
-    setGeminiKeyInput("");
-    setKeyUpdated(true);
-    setTimeout(() => setKeyUpdated(false), 2500);
+    setKeyMessage(null);
+    const res = await fetch("/api/admin/ai-key", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apiKey: geminiKeyInput.trim(), testFirst: true }),
+    }).then((r) => r.json());
+
+    if (res?.success) {
+      setGeminiKeyInput("");
+      setKeyMessage({
+        ok: true,
+        text: locale === "VI" ? "Key hợp lệ! Đã mã hóa AES-256 và lưu." : "Key verified & AES-256 encrypted!",
+      });
+      await loadAdminData();
+    } else {
+      setKeyMessage({ ok: false, text: res?.error || "Failed to save key" });
+    }
+  };
+
+  const testCurrentKey = async () => {
+    setTestingKey(true);
+    setKeyMessage(null);
+    try {
+      const res = await fetch("/api/admin/ai-key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test" }),
+      }).then((r) => r.json());
+
+      if (res?.success) {
+        setKeyMessage({
+          ok: true,
+          text: `Gemini ${res.data.model} OK (${res.data.latencyMs}ms)`,
+        });
+        await loadAdminData();
+      } else {
+        setKeyMessage({ ok: false, text: res?.data?.message || res?.error || "Connection failed" });
+      }
+    } finally {
+      setTestingKey(false);
+    }
   };
 
   return (
@@ -92,6 +214,35 @@ export default function AdminPage() {
       <Navbar />
 
       <main className="relative z-10 mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+        {!authLoading && user?.role !== "ADMIN" ? (
+          <div className="observatory-panel mx-auto max-w-lg rounded-[28px] p-10 text-center">
+            <Lock className="mx-auto mb-3 h-8 w-8 text-amber-500" />
+            <h1 className="font-display text-2xl font-bold">
+              {locale === "VI" ? "Khu vực dành riêng cho Admin" : "Admin Access Required"}
+            </h1>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              {locale === "VI"
+                ? "Route này được bảo vệ bởi phân quyền RBAC (role === 'ADMIN')."
+                : "This route is protected by RBAC (role === 'ADMIN')."}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={loginAsDemoAdmin}
+                className="h-11 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-6 text-sm font-bold text-slate-950 cursor-pointer"
+              >
+                {locale === "VI" ? "Đăng nhập Demo Admin" : "Sign in as Demo Admin"}
+              </button>
+              <Link
+                href="/login"
+                className="inline-flex h-11 items-center rounded-full border border-slate-300 px-5 text-sm font-semibold dark:border-slate-700"
+              >
+                {locale === "VI" ? "Trang Đăng nhập" : "Login Page"}
+              </Link>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -104,45 +255,81 @@ export default function AdminPage() {
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={handleSync}
-            className="flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-5 text-sm font-bold text-slate-950 hover:brightness-110 cursor-pointer"
-          >
-            <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-            <span>{locale === "VI" ? "Chạy cào tin ngay" : "Manual Sync Now"}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={reclassifying || syncing}
+              onClick={handleReclassify}
+              className="flex h-11 items-center gap-2 rounded-full border border-slate-300 bg-white/80 px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-60 dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/10 cursor-pointer"
+            >
+              <Sparkles className={`h-4 w-4 text-amber-500 ${reclassifying ? "animate-pulse" : ""}`} />
+              <span>
+                {reclassifying
+                  ? locale === "VI"
+                    ? "Đang phân loại lại..."
+                    : "Reclassifying..."
+                  : locale === "VI"
+                  ? "Phân loại lại chủ đề AI"
+                  : "Reclassify Topics (AI)"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={syncing || reclassifying}
+              onClick={handleSync}
+              className="flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-5 text-sm font-bold text-slate-950 hover:brightness-110 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+              <span>
+                {syncing
+                  ? locale === "VI"
+                    ? "Đang cào RSS & gọi Gemini..."
+                    : "Syncing RSS & Gemini..."
+                  : locale === "VI"
+                  ? "Chạy cào tin ngay"
+                  : "Manual Sync Now"}
+              </span>
+            </button>
+          </div>
         </div>
+
+        {syncMessage && (
+          <div className="mb-6 flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{syncMessage}</span>
+          </div>
+        )}
 
         {/* 4 KPI Cards */}
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               icon: Users,
-              label: locale === "VI" ? "Người dùng hoạt động" : "Active Users (DAU)",
-              value: "1,482",
-              sub: "+18.4% tuần này",
-              accent: "text-cyan-500",
+              label: locale === "VI" ? "Trạng thái Gemini Key" : "Gemini Key Status",
+              value: keyStatus?.configured ? "ACTIVE" : "NOT SET",
+              sub: keyStatus?.source === "admin_encrypted" ? "AES-256 Encrypted" : keyStatus?.source === "env" ? "From .env.local" : "Chưa cấu hình",
+              accent: keyStatus?.configured ? "text-emerald-500" : "text-amber-500",
             },
             {
               icon: Newspaper,
-              label: locale === "VI" ? "Cụm tin tạo trong 24h" : "Story Clusters (24h)",
-              value: "246",
-              sub: "92% tỷ lệ lọc trùng Redis",
+              label: locale === "VI" ? "Tổng cụm tin hiện có" : "Total Story Clusters",
+              value: String(keyStatus?.storiesCount ?? 3),
+              sub: `${sources.filter((s) => s.active).length} nguồn RSS đang bật`,
               accent: "text-amber-500",
             },
             {
               icon: Sparkles,
-              label: "Gemini API Quota",
-              value: "312 / 1,500",
+              label: "Gemini Calls Today",
+              value: `${keyStatus?.aiCallsToday ?? 0} / 1,500`,
               sub: "Free Tier ($0.00)",
-              accent: "text-emerald-500",
+              accent: "text-cyan-500",
             },
             {
               icon: Database,
-              label: "Neon DB (HOT + WARM)",
-              value: "84.2 / 500 MB",
-              sub: "R2 Cold Archive: 1.4 GB",
+              label: "Storage Tiering",
+              value: "HOT + WARM",
+              sub: "Auto-prune >14d · R2 >60d",
               accent: "text-violet-500",
             },
           ].map((kpi) => {
@@ -164,7 +351,7 @@ export default function AdminPage() {
           })}
         </div>
 
-        {/* Analytics Chart + Admin Gemini Key Rotation */}
+        {/* Analytics Chart + Real Admin Gemini Key */}
         <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
           <section className="observatory-panel rounded-[24px] p-6 lg:col-span-8">
             <h2 className="mb-4 font-display text-base font-bold">
@@ -204,21 +391,31 @@ export default function AdminPage() {
             </div>
           </section>
 
-          {/* Admin Server-side Gemini API Key */}
+          {/* Real Server-side Gemini API Key Panel */}
           <section className="observatory-panel flex flex-col justify-between rounded-[24px] p-6 lg:col-span-4">
             <div>
-              <div className="mb-3 flex items-center gap-2">
-                <KeyRound className="h-5 w-5 text-amber-500" />
-                <h2 className="font-display text-base font-bold">Gemini API Key (Server)</h2>
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-5 w-5 text-amber-500" />
+                  <h2 className="font-display text-base font-bold">Gemini API Key</h2>
+                </div>
+                <button
+                  type="button"
+                  disabled={testingKey || !keyStatus?.configured}
+                  onClick={testCurrentKey}
+                  className="inline-flex items-center gap-1 rounded-full border border-cyan-500/40 px-2.5 py-1 font-mono text-[11px] font-bold text-cyan-500 hover:bg-cyan-500/10 disabled:opacity-40 cursor-pointer"
+                >
+                  <Zap className="h-3 w-3" />
+                  <span>{testingKey ? "Testing..." : "Test Key"}</span>
+                </button>
               </div>
-              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                {locale === "VI"
-                  ? "Khóa hiện tại đang dùng từ biến môi trường (.env) hoặc bản mã hóa AES-256-GCM trong bảng system_settings."
-                  : "Active key is loaded from server .env or AES-256-GCM encrypted override in system_settings."}
-              </p>
 
-              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-100/70 px-3.5 py-2.5 font-mono text-xs dark:border-slate-800 dark:bg-slate-950">
-                Active: <span className="text-emerald-500">AIzaSy••••••9xQ2</span>
+              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-100/70 px-3.5 py-2.5 font-mono text-xs dark:border-slate-800 dark:bg-slate-950">
+                {keyStatus?.configured ? (
+                  <span className="text-emerald-500">Active: {keyStatus.maskedKey}</span>
+                ) : (
+                  <span className="text-amber-500">Chưa có key (.env.local trống)</span>
+                )}
               </div>
 
               <form onSubmit={updateKey} className="mt-4 space-y-3">
@@ -226,26 +423,35 @@ export default function AdminPage() {
                   type="password"
                   value={geminiKeyInput}
                   onChange={(e) => setGeminiKeyInput(e.target.value)}
-                  placeholder="AIzaSy..."
+                  placeholder="Dán GEMINI_API_KEY thật (AIzaSy...)"
                   className="h-10 w-full rounded-full border border-slate-300 bg-white px-4 font-mono text-xs focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
                 />
                 <button
                   type="submit"
                   className="h-10 w-full rounded-full bg-cyan-500 text-xs font-bold text-slate-950 hover:bg-cyan-400 cursor-pointer"
                 >
-                  {locale === "VI" ? "Cập nhật & Mã hóa Key" : "Rotate & Encrypt Key"}
+                  {locale === "VI" ? "Kiểm tra, Mã hóa & Lưu Key" : "Verify, Encrypt & Save Key"}
                 </button>
               </form>
-              {keyUpdated && (
-                <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-500">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>{locale === "VI" ? "Đã cập nhật khóa mã hóa!" : "Encrypted key updated!"}</span>
+
+              {keyMessage && (
+                <p
+                  className={`mt-3 flex items-start gap-1.5 text-xs font-medium ${
+                    keyMessage.ok ? "text-emerald-500" : "text-red-500"
+                  }`}
+                >
+                  {keyMessage.ok ? (
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span>{keyMessage.text}</span>
                 </p>
               )}
             </div>
 
             <div className="mt-6 border-t border-slate-200 pt-4 font-mono text-[11px] text-slate-500 dark:border-slate-800">
-              Data Tiering: HOT (0-14d) → WARM (15-60d) → R2 COLD (&gt;60d)
+              AES-256-GCM encrypted · Server-only
             </div>
           </section>
         </div>
@@ -286,7 +492,7 @@ export default function AdminPage() {
                   <th className="py-3 pr-4">Source</th>
                   <th className="py-3 pr-4">Feed URL</th>
                   <th className="py-3 pr-4">Status</th>
-                  <th className="py-3 pr-4">Articles</th>
+                  <th className="py-3 pr-4">Synced</th>
                   <th className="py-3 text-right">Active</th>
                 </tr>
               </thead>
@@ -296,11 +502,17 @@ export default function AdminPage() {
                     <td className="py-3 pr-4 font-semibold">{src.name}</td>
                     <td className="py-3 pr-4 font-mono text-xs text-slate-500">{src.url}</td>
                     <td className="py-3 pr-4">
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-500">
-                        {src.status}
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                          src.lastStatus === "ERROR"
+                            ? "bg-red-500/15 text-red-500"
+                            : "bg-emerald-500/15 text-emerald-500"
+                        }`}
+                      >
+                        {src.lastStatus}
                       </span>
                     </td>
-                    <td className="py-3 pr-4 font-mono text-xs">{src.count}</td>
+                    <td className="py-3 pr-4 font-mono text-xs">{src.articleCount}</td>
                     <td className="py-3 text-right">
                       <button
                         type="button"
@@ -320,6 +532,8 @@ export default function AdminPage() {
             </table>
           </div>
         </section>
+        </>
+        )}
       </main>
     </div>
   );

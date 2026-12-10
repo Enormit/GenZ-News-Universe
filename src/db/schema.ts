@@ -175,13 +175,19 @@ export const sources = pgTable("sources", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export type DeepDiveContent = {
+  facts: string[];
+  perspectives: string[];
+  outlook?: string;
+};
+
 export type StoryTranslations = {
   en?: {
     title: string;
     tldrBullets: string[];
     eli5Summary: string;
     whyItMatters: string;
-    deepDiveJson?: { facts: string[]; perspectives: string[] };
+    deepDiveJson?: DeepDiveContent;
   };
 };
 
@@ -198,7 +204,7 @@ export const storyClusters = pgTable(
     coverImageUrl: text("cover_image_url"),
     tldrBullets: jsonb("tldr_bullets").$type<string[]>().notNull(),
     eli5Summary: text("eli5_summary").notNull(),
-    deepDiveJson: jsonb("deep_dive_json").$type<{ facts: string[]; perspectives: string[] }>(),
+    deepDiveJson: jsonb("deep_dive_json").$type<DeepDiveContent>(),
     whyItMatters: text("why_it_matters").notNull(),
     translationsJson: jsonb("translations_json").$type<StoryTranslations>(),
     sentiment: sentimentEnum("sentiment").default("NEUTRAL").notNull(),

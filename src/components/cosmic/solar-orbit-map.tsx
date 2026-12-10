@@ -10,12 +10,16 @@ interface SolarOrbitMapProps {
 }
 
 const ORBIT_POSITIONS: { radius: number; angleDeg: number }[] = [
-  { radius: 68, angleDeg: -35 },
-  { radius: 68, angleDeg: 145 },
-  { radius: 108, angleDeg: 25 },
-  { radius: 108, angleDeg: 205 },
-  { radius: 146, angleDeg: -95 },
-  { radius: 146, angleDeg: 85 },
+  { radius: 66, angleDeg: -85 },
+  { radius: 66, angleDeg: 95 },
+  { radius: 112, angleDeg: -38 },
+  { radius: 112, angleDeg: 38 },
+  { radius: 112, angleDeg: 142 },
+  { radius: 112, angleDeg: -142 },
+  { radius: 156, angleDeg: 0 },
+  { radius: 156, angleDeg: 180 },
+  { radius: 156, angleDeg: -115 },
+  { radius: 156, angleDeg: 65 },
 ];
 
 export function SolarOrbitMap({ selectedPlanet, onSelectPlanet }: SolarOrbitMapProps) {
@@ -23,7 +27,7 @@ export function SolarOrbitMap({ selectedPlanet, onSelectPlanet }: SolarOrbitMapP
 
   return (
     <div
-      className="relative mx-auto flex h-[340px] w-[340px] items-center justify-center select-none sm:h-[360px] sm:w-[360px]"
+      className="relative mx-auto flex h-[360px] w-[360px] items-center justify-center select-none sm:h-[380px] sm:w-[390px]"
       aria-label="Interactive Solar Planet Selector"
     >
       {/* Ambient Cosmic Glow */}
@@ -31,19 +35,19 @@ export function SolarOrbitMap({ selectedPlanet, onSelectPlanet }: SolarOrbitMapP
       <div className="pointer-events-none absolute h-72 w-72 rounded-full bg-cyan-500/10 blur-3xl" />
 
       {/* Concentric Orbit Rings */}
-      {[136, 216, 292].map((size, idx) => (
+      {[132, 224, 312].map((size, idx) => (
         <div
           key={size}
           className="pointer-events-none absolute rounded-full border border-dashed border-slate-300/80 dark:border-slate-700/70"
           style={{
             width: size,
             height: size,
-            opacity: 0.9 - idx * 0.18,
+            opacity: 0.9 - idx * 0.16,
           }}
         />
       ))}
 
-      {/* Central Sun / All Planets Button */}
+      {/* Central Sun / All Topics Button */}
       <button
         type="button"
         onClick={() => onSelectPlanet("all")}
@@ -60,7 +64,7 @@ export function SolarOrbitMap({ selectedPlanet, onSelectPlanet }: SolarOrbitMapP
         </span>
       </button>
 
-      {/* Orbiting Planet Nodes */}
+      {/* Orbiting 10 Topic Nodes */}
       {PLANETS.map((planet: PlanetItem, idx: number) => {
         const pos = ORBIT_POSITIONS[idx % ORBIT_POSITIONS.length];
         const rad = (pos.angleDeg * Math.PI) / 180;
@@ -77,17 +81,17 @@ export function SolarOrbitMap({ selectedPlanet, onSelectPlanet }: SolarOrbitMapP
             style={{
               transform: `translate(${x}px, ${y}px)`,
             }}
-            className={`group absolute z-20 flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition-all duration-200 cursor-pointer ${
+            className={`group absolute z-20 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition-all duration-200 cursor-pointer ${
               active
-                ? "scale-110 border-white bg-slate-950 text-white shadow-[0_0_24px_rgba(34,211,238,0.45)]"
-                : "border-slate-300/90 bg-white/90 text-slate-800 hover:scale-105 hover:border-cyan-400 dark:border-slate-700/80 dark:bg-[#0A0F1E]/90 dark:text-slate-200"
+                ? "z-30 scale-110 border-white bg-slate-950 text-white shadow-[0_0_24px_rgba(34,211,238,0.45)]"
+                : "border-slate-300/90 bg-white/90 text-slate-800 hover:z-30 hover:scale-105 hover:border-cyan-400 dark:border-slate-700/80 dark:bg-[#0A0F1E]/90 dark:text-slate-200"
             }`}
           >
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full shadow-sm"
+              className="h-2 w-2 shrink-0 rounded-full shadow-sm"
               style={{
                 backgroundColor: planet.colorHex,
-                boxShadow: active ? `0 0 12px ${planet.colorHex}` : undefined,
+                boxShadow: active ? `0 0 10px ${planet.colorHex}` : undefined,
               }}
             />
             <span className="whitespace-nowrap">

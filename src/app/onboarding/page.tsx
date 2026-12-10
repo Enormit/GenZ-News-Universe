@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -10,6 +10,10 @@ import {
   Briefcase,
   Film,
   Gamepad2,
+  GraduationCap,
+  Trophy,
+  HeartPulse,
+  Globe2,
   Zap,
   Brain,
   Compass,
@@ -23,6 +27,7 @@ import {
 import { Navbar } from "@/components/layout/navbar";
 import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useAuth } from "@/components/providers/auth-provider";
 import { MOCK_STORIES, PLANETS } from "@/lib/mock-data";
 
 const PLANET_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -30,19 +35,34 @@ const PLANET_ICONS: Record<string, React.ComponentType<{ className?: string }>> 
   saigon: MapPin,
   finance: Landmark,
   career: Briefcase,
+  education: GraduationCap,
   culture: Film,
   gaming: Gamepad2,
+  sports: Trophy,
+  health: HeartPulse,
+  world: Globe2,
 };
 
 type ToneOption = "TLDR" | "ELI5" | "DEEP";
 
 export default function OnboardingPage() {
   const { locale, t } = useLocale();
+  const { user, planetSlugs, refreshAuth } = useAuth();
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedPlanets, setSelectedPlanets] = useState<string[]>(["ai-tech", "saigon", "career"]);
   const [tone, setTone] = useState<ToneOption>("TLDR");
   const [swipeIndex, setSwipeIndex] = useState(0);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (planetSlugs.length > 0) {
+      setSelectedPlanets(planetSlugs);
+    }
+    if (user?.preferredTone) {
+      setTone(user.preferredTone);
+    }
+  }, [planetSlugs, user]);
 
   const togglePlanet = (slug: string) => {
     setSelectedPlanets((prev) =>
@@ -50,10 +70,27 @@ export default function OnboardingPage() {
     );
   };
 
-  const handleSwipe = () => {
+  const handleSwipe = async () => {
     if (swipeIndex < MOCK_STORIES.length - 1) {
       setSwipeIndex((i) => i + 1);
-    } else {
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (user) {
+        await fetch("/api/me/onboarding", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            planetSlugs: selectedPlanets,
+            preferredTone: tone,
+          }),
+        });
+        await refreshAuth();
+      }
+    } finally {
+      setSaving(false);
       router.push("/");
     }
   };
@@ -316,6 +353,7 @@ export default function OnboardingPage() {
               <div className="mt-6 grid grid-cols-2 gap-3">
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={handleSwipe}
                   className="flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 transition-colors hover:border-red-500 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
                 >
@@ -324,11 +362,12 @@ export default function OnboardingPage() {
                 </button>
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={handleSwipe}
                   className="flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 text-sm font-semibold text-white shadow-md transition-all hover:brightness-110 cursor-pointer"
                 >
                   <ThumbsUp className="h-4 w-4" aria-hidden="true" />
-                  <span>{locale === "VI" ? "Quan tâm" : "Interested"}</span>
+                  <span>{saving ? "..." : locale === "VI" ? "Quan tâm" : "Interested"}</span>
                 </button>
               </div>
             </motion.section>

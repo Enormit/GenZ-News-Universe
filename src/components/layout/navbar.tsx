@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Orbit,
   Search,
-  Sparkles,
   LogIn,
+  LogOut,
   Globe,
   Sun,
   Moon,
@@ -21,13 +21,16 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
 import { useTheme } from "@/components/providers/theme-provider";
+import { useAuth } from "@/components/providers/auth-provider";
 import { MOCK_STORIES, PLANETS } from "@/lib/mock-data";
 import { normalizeTelexQuery } from "@/lib/search-normalizer";
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { locale, setLocale, t } = useLocale();
   const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
 
@@ -56,8 +59,15 @@ export function Navbar() {
     { href: "/", label: t.nav.feed, icon: Compass },
     { href: "/friends", label: locale === "VI" ? "Bạn bè" : "Friends", icon: Users },
     { href: "/settings", label: locale === "VI" ? "Cài đặt" : "Settings", icon: Settings },
-    { href: "/admin", label: "Admin", icon: LayoutDashboard },
+    ...(user?.role === "ADMIN"
+      ? [{ href: "/admin", label: "Admin", icon: LayoutDashboard }]
+      : []),
   ];
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/");
+  };
 
   return (
     <>
@@ -120,7 +130,7 @@ export function Navbar() {
               title="Light-Streak"
             >
               <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-              <span>5d</span>
+              <span>{user ? `${user.streakCount}d` : "5d"}</span>
             </div>
 
             <button
@@ -146,13 +156,46 @@ export function Navbar() {
               <span>{locale}</span>
             </button>
 
-            <Link
-              href="/login"
-              className="flex h-9 items-center gap-1.5 rounded-full bg-slate-950 px-4 text-xs font-bold text-white transition-all hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-amber-300 cursor-pointer"
-            >
-              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{t.nav.login}</span>
-            </Link>
+            {user ? (
+              <div className="flex items-center gap-1.5">
+                <Link
+                  href="/settings"
+                  className="flex h-9 items-center gap-2 rounded-full border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white cursor-pointer"
+                >
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.displayName}
+                      className="h-6 w-6 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 to-cyan-500 font-display text-[11px] font-bold text-slate-950">
+                      {user.displayName.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="hidden max-w-[100px] truncate font-mono sm:inline">
+                    @{user.username}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label={locale === "VI" ? "Đăng xuất" : "Sign out"}
+                  title={locale === "VI" ? "Đăng xuất" : "Sign out"}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:border-red-500 hover:text-red-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="flex h-9 items-center gap-1.5 rounded-full bg-slate-950 px-4 text-xs font-bold text-white transition-all hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-amber-300 cursor-pointer"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{t.nav.login}</span>
+              </Link>
+            )}
           </div>
         </div>
       </header>

@@ -3,18 +3,22 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Lock, User, AtSign, ArrowRight } from "lucide-react";
+import { Mail, Lock, User, AtSign, ArrowRight, Loader2 } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useAuth } from "@/components/providers/auth-provider";
 
 export default function RegisterPage() {
   const { locale } = useLocale();
+  const { refreshAuth } = useAuth();
   const router = useRouter();
-  const [name, setName] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const strength =
     (password.length >= 8 ? 1 : 0) +
@@ -22,9 +26,29 @@ export default function RegisterPage() {
     (/[0-9]/.test(password) ? 1 : 0) +
     (/[^A-Za-z0-9]/.test(password) ? 1 : 0);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    router.push("/onboarding");
+    setError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName, username, email, password }),
+      }).then((r) => r.json());
+
+      if (!res?.success) {
+        setError(res?.error || "Đăng ký thất bại.");
+        return;
+      }
+
+      await refreshAuth();
+      router.push("/onboarding");
+    } catch {
+      setError("Lỗi kết nối máy chủ.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -57,8 +81,8 @@ export default function RegisterPage() {
                 <input
                   id="reg-name"
                   required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Nguyễn Minh Đức"
                   className="h-11 w-full rounded-full border border-slate-300 bg-white pl-11 pr-4 text-sm focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
                 />
@@ -75,7 +99,9 @@ export default function RegisterPage() {
                   id="reg-user"
                   required
                   value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+                  onChange={(e) =>
+                    setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))
+                  }
                   placeholder="minhduc_dev"
                   className="h-11 w-full rounded-full border border-slate-300 bg-white pl-11 pr-4 font-mono text-sm focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
                 />
@@ -116,7 +142,6 @@ export default function RegisterPage() {
                   className="h-11 w-full rounded-full border border-slate-300 bg-white pl-11 pr-4 text-sm focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
                 />
               </div>
-              {/* Password strength meter */}
               <div className="mt-2 grid grid-cols-4 gap-1.5">
                 {[1, 2, 3, 4].map((lvl) => (
                   <div
@@ -133,10 +158,18 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            {error && (
+              <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+                {error}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 cursor-pointer"
+              disabled={submitting}
+              className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 disabled:opacity-50 cursor-pointer"
             >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>{locale === "VI" ? "Đăng ký" : "Create account"}</span>
               <ArrowRight className="h-4 w-4" />
             </button>

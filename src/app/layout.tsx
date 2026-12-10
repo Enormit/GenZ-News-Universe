@@ -3,6 +3,7 @@ import { Space_Grotesk, Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google"
 import "./globals.css";
 import { LocaleProvider } from "@/components/providers/locale-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { AuthProvider } from "@/components/providers/auth-provider";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -50,7 +51,9 @@ export default function RootLayout({
     >
       <body className="cosmic-bg font-sans antialiased selection:bg-nebula/30 selection:text-white">
         <ThemeProvider>
-          <LocaleProvider>{children}</LocaleProvider>
+          <LocaleProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>

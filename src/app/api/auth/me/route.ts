@@ -1,0 +1,29 @@
+import { NextResponse } from "next/server";
+import { getCurrentAuth } from "@/lib/auth";
+
+export async function GET() {
+  const auth = await getCurrentAuth();
+  if (!auth) {
+    return NextResponse.json({
+      success: true,
+      data: {
+        user: null,
+        twoFaEnabled: false,
+        passwordAgeDays: null,
+        passwordExpired90d: false,
+        planetSlugs: [],
+      },
+    });
+  }
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      user: auth.user,
+      twoFaEnabled: auth.twoFaEnabled,
+      passwordAgeDays: auth.passwordAgeDays,
+      passwordExpired90d: auth.passwordExpired90d,
+      planetSlugs: auth.planetSlugs,
+    },
+  });
+}
