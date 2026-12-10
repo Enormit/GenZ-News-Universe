@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { planets, storyClusters } from "@/db/schema";
-import { getCurrentAuth } from "@/lib/auth";
-import { classifyStoriesBatchWithGemini } from "@/lib/gemini";
+import { getDb } from "@/be/db";
+import { planets, storyClusters } from "@/be/db/schema";
+import { getCurrentAuth } from "@/be/services/auth";
+import { classifyStoriesBatchWithGemini } from "@/be/services/gemini";
 
 export async function POST() {
   try {

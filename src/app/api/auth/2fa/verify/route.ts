@@ -3,15 +3,15 @@ import { authenticator } from "otplib";
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { user2fa, users } from "@/db/schema";
+import { getDb } from "@/be/db";
+import { user2fa, users } from "@/be/db/schema";
 import {
   attachSessionCookie,
   createUserSession,
   getCurrentAuth,
   verifyTemp2faToken,
-} from "@/lib/auth";
-import { decryptSecret } from "@/lib/crypto";
+} from "@/be/services/auth";
+import { decryptSecret } from "@/be/services/crypto";
 
 const verifySchema = z.object({
   code: z.string().trim().min(6).max(16),

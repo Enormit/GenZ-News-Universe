@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentAuth } from "@/lib/auth";
+import { getCurrentAuth } from "@/be/services/auth";
 
 export async function GET() {
   const auth = await getCurrentAuth();

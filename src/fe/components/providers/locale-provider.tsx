@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState } from "react";
-import { dictionaries, type Locale } from "@/lib/i18n";
+import { dictionaries, type Locale } from "@/fe/lib/i18n";
 
 interface LocaleContextValue {
   locale: Locale;

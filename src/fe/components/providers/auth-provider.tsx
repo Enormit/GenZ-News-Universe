@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import type { AuthUserDTO } from "@/lib/auth";
+import type { AuthUserDTO } from "@/be/services/auth";
 
 interface AuthContextValue {
   user: AuthUserDTO | null;

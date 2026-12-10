@@ -13,9 +13,9 @@ import {
   Flame,
   Users,
 } from "lucide-react";
-import { Navbar } from "@/components/layout/navbar";
-import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
-import { useLocale } from "@/components/providers/locale-provider";
+import { Navbar } from "@/fe/components/layout/navbar";
+import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
+import { useLocale } from "@/fe/components/providers/locale-provider";
 
 const INITIAL_FRIENDS = [
   { id: "f1", name: "Trần Gia Bảo", username: "giabao_fe", publicId: "ZP-310482", online: true },

@@ -4,10 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Lock, User, AtSign, ArrowRight, Loader2 } from "lucide-react";
-import { Navbar } from "@/components/layout/navbar";
-import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
-import { useLocale } from "@/components/providers/locale-provider";
-import { useAuth } from "@/components/providers/auth-provider";
+import { Navbar } from "@/fe/components/layout/navbar";
+import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
+import { useLocale } from "@/fe/components/providers/locale-provider";
+import { useAuth } from "@/fe/components/providers/auth-provider";
 
 export default function RegisterPage() {
   const { locale } = useLocale();

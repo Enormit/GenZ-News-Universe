@@ -2,10 +2,10 @@ import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { passwordHistory, userSessions, users } from "@/db/schema";
-import { getCurrentAuth } from "@/lib/auth";
-import { revokeOtherActiveSessions } from "@/lib/redis";
+import { getDb } from "@/be/db";
+import { passwordHistory, userSessions, users } from "@/be/db/schema";
+import { getCurrentAuth } from "@/be/services/auth";
+import { revokeOtherActiveSessions } from "@/be/services/redis";
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().optional(),

@@ -1,10 +1,10 @@
 import { defineConfig } from "drizzle-kit";
-import { loadLocalEnv } from "./src/db/load-env";
+import { loadLocalEnv } from "./src/be/db/load-env";
 
 loadLocalEnv();
 
 export default defineConfig({
-  schema: "./src/db/schema.ts",
+  schema: "./src/be/db/schema.ts",
   out: "./drizzle",
   dialect: "postgresql",
   dbCredentials: {

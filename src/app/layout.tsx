@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { LocaleProvider } from "@/components/providers/locale-provider";
-import { ThemeProvider } from "@/components/providers/theme-provider";
-import { AuthProvider } from "@/components/providers/auth-provider";
+import { LocaleProvider } from "@/fe/components/providers/locale-provider";
+import { ThemeProvider } from "@/fe/components/providers/theme-provider";
+import { AuthProvider } from "@/fe/components/providers/auth-provider";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],

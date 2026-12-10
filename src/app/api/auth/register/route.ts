@@ -2,9 +2,9 @@ import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { eq, or } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { passwordHistory, users } from "@/db/schema";
-import { attachSessionCookie, createUserSession, generatePublicId } from "@/lib/auth";
+import { getDb } from "@/be/db";
+import { passwordHistory, users } from "@/be/db/schema";
+import { attachSessionCookie, createUserSession, generatePublicId } from "@/be/services/auth";
 
 const registerSchema = z.object({
   displayName: z.string().trim().min(2, "Tên hiển thị tối thiểu 2 ký tự").max(80),

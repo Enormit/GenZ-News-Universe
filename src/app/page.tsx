@@ -26,13 +26,13 @@ import {
   Orbit,
   Star,
 } from "lucide-react";
-import { Navbar } from "@/components/layout/navbar";
-import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
-import { SolarOrbitMap } from "@/components/cosmic/solar-orbit-map";
-import { useLocale } from "@/components/providers/locale-provider";
-import { useAuth } from "@/components/providers/auth-provider";
-import { MOCK_STORIES, PLANETS, StoryPreview } from "@/lib/mock-data";
-import { normalizeTelexQuery } from "@/lib/search-normalizer";
+import { Navbar } from "@/fe/components/layout/navbar";
+import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
+import { SolarOrbitMap } from "@/fe/components/cosmic/solar-orbit-map";
+import { useLocale } from "@/fe/components/providers/locale-provider";
+import { useAuth } from "@/fe/components/providers/auth-provider";
+import { MOCK_STORIES, PLANETS, StoryPreview } from "@/shared/mock-data";
+import { normalizeTelexQuery } from "@/shared/search-normalizer";
 
 type ReadingTone = "TLDR" | "ELI5" | "DEEP";
 

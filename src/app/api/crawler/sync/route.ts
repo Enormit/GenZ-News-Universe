@@ -8,11 +8,11 @@ import {
   saveCrawledStories,
   saveSyncedSourcesStatus,
   updateStoryTranslations,
-} from "@/lib/data-service";
-import { isUrlSeen, markUrlSeen } from "@/lib/redis";
-import { summarizeArticleWithGemini } from "@/lib/gemini";
-import { removeVietnameseAccents } from "@/lib/search-normalizer";
-import { StoryPreview } from "@/lib/mock-data";
+} from "@/be/services/data-service";
+import { isUrlSeen, markUrlSeen } from "@/be/services/redis";
+import { summarizeArticleWithGemini } from "@/be/services/gemini";
+import { removeVietnameseAccents } from "@/shared/search-normalizer";
+import { StoryPreview } from "@/shared/mock-data";
 
 const parser = new Parser({ timeout: 8000 });
 const VIET_DIACRITIC_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;

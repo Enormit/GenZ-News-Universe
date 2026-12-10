@@ -3,8 +3,8 @@ import { count } from "drizzle-orm";
 import { loadLocalEnv } from "./load-env";
 import { getDb } from "./index";
 import { planets, sources, storyClusters, users } from "./schema";
-import { MOCK_STORIES, PLANETS } from "../lib/mock-data";
-import { DEFAULT_SOURCES } from "../lib/store";
+import { MOCK_STORIES, PLANETS } from "../../shared/mock-data";
+import { DEFAULT_SOURCES } from "../services/store";
 
 async function main() {
   loadLocalEnv();

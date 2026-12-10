@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentAuth } from "@/lib/auth";
-import { fetchStories } from "@/lib/data-service";
-import { normalizeTelexQuery } from "@/lib/search-normalizer";
+import { getCurrentAuth } from "@/be/services/auth";
+import { fetchStories } from "@/be/services/data-service";
+import { normalizeTelexQuery } from "@/shared/search-normalizer";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);

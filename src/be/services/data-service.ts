@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { count, desc, eq, gte, inArray } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb } from "@/be/db";
 import {
   aiUsageLogs,
   planets,
@@ -8,9 +8,9 @@ import {
   sources,
   storyClusters,
   systemSettings,
-} from "@/db/schema";
+} from "@/be/db/schema";
 import { decryptSecret, encryptSecret } from "./crypto";
-import { StoryPreview } from "./mock-data";
+import { StoryPreview } from "@/shared/mock-data";
 import {
   clearAdminGeminiKey,
   getActiveGeminiKey as getLocalActiveGeminiKey,

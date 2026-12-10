@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { planets, userPlanets, users } from "@/db/schema";
-import { getCurrentAuth } from "@/lib/auth";
+import { getDb } from "@/be/db";
+import { planets, userPlanets, users } from "@/be/db/schema";
+import { getCurrentAuth } from "@/be/services/auth";
 
 const onboardingSchema = z.object({
   planetSlugs: z.array(z.string()).min(1, "Vui lòng chọn ít nhất 1 chủ đề"),

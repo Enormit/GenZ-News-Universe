@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getCurrentAuth } from "@/lib/auth";
-import { createSource, fetchSources, toggleSourceActive } from "@/lib/data-service";
+import { getCurrentAuth } from "@/be/services/auth";
+import { createSource, fetchSources, toggleSourceActive } from "@/be/services/data-service";
 
 const addSourceSchema = z.object({
   name: z.string().min(2).max(80),

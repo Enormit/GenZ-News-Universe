@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { getDb } from "@/db";
-import { planets, user2fa, userPlanets, userSessions, users } from "@/db/schema";
+import { getDb } from "@/be/db";
+import { planets, user2fa, userPlanets, userSessions, users } from "@/be/db/schema";
 import { addActiveSession, isSessionActive } from "./redis";
 
 export const SESSION_COOKIE_NAME = "gnu_session";

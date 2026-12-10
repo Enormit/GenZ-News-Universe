@@ -1,7 +1,7 @@
 "use client";
 
-import { PLANETS, PlanetItem } from "@/lib/mock-data";
-import { useLocale } from "@/components/providers/locale-provider";
+import { PLANETS, PlanetItem } from "@/shared/mock-data";
+import { useLocale } from "@/fe/components/providers/locale-provider";
 import { Orbit } from "lucide-react";
 
 interface SolarOrbitMapProps {

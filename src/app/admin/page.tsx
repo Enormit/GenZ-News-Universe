@@ -25,10 +25,10 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { Navbar } from "@/components/layout/navbar";
-import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
-import { useLocale } from "@/components/providers/locale-provider";
-import { useAuth } from "@/components/providers/auth-provider";
+import { Navbar } from "@/fe/components/layout/navbar";
+import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
+import { useLocale } from "@/fe/components/providers/locale-provider";
+import { useAuth } from "@/fe/components/providers/auth-provider";
 
 interface SourceRow {
   id: string;

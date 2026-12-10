@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { user2fa } from "@/db/schema";
-import { getCurrentAuth } from "@/lib/auth";
+import { getDb } from "@/be/db";
+import { user2fa } from "@/be/db/schema";
+import { getCurrentAuth } from "@/be/services/auth";
 
 export async function POST() {
   const auth = await getCurrentAuth();

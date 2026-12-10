@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { checkRateLimit } from "@/lib/redis";
-import { chatAboutStoryWithGemini } from "@/lib/gemini";
-import { fetchStories } from "@/lib/data-service";
+import { checkRateLimit } from "@/be/services/redis";
+import { chatAboutStoryWithGemini } from "@/be/services/gemini";
+import { fetchStories } from "@/be/services/data-service";
 
 const chatSchema = z.object({
   storyId: z.string().min(1),

@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { MOCK_STORIES, StoryPreview } from "./mock-data";
+import { MOCK_STORIES, StoryPreview } from "@/shared/mock-data";
 import { decryptSecret, encryptSecret } from "./crypto";
 
 export interface RssSourceConfig {

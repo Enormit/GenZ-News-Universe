@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { fetchActiveGeminiKey, logAiUsage } from "./data-service";
-import { StoryDeepDive, VALID_PLANET_SLUGS } from "./mock-data";
+import { StoryDeepDive, VALID_PLANET_SLUGS } from "@/shared/mock-data";
 
 const MODEL = "gemini-3.5-flash-lite";
 

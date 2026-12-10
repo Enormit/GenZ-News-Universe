@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getCurrentAuth } from "@/lib/auth";
-import { maskApiKey } from "@/lib/crypto";
+import { getCurrentAuth } from "@/be/services/auth";
+import { maskApiKey } from "@/be/services/crypto";
 import {
   fetchActiveGeminiKey,
   fetchAiCallsTodayCount,
   fetchStories,
   persistAdminGeminiKey,
   removeAdminGeminiKey,
-} from "@/lib/data-service";
-import { getStoreSnapshot } from "@/lib/store";
-import { testGeminiConnection } from "@/lib/gemini";
+} from "@/be/services/data-service";
+import { getStoreSnapshot } from "@/be/services/store";
+import { testGeminiConnection } from "@/be/services/gemini";
 
 const updateKeySchema = z.object({
   apiKey: z.string().min(10, "API Key quá ngắn").max(200),

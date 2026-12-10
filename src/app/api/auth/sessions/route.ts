@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
-import { getDb } from "@/db";
-import { userSessions } from "@/db/schema";
-import { getCurrentAuth } from "@/lib/auth";
-import { revokeActiveSession, revokeOtherActiveSessions } from "@/lib/redis";
+import { getDb } from "@/be/db";
+import { userSessions } from "@/be/db/schema";
+import { getCurrentAuth } from "@/be/services/auth";
+import { revokeActiveSession, revokeOtherActiveSessions } from "@/be/services/redis";
 
 export async function GET() {
   const auth = await getCurrentAuth();

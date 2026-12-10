@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { users } from "@/db/schema";
-import { getCurrentAuth } from "@/lib/auth";
+import { getDb } from "@/be/db";
+import { users } from "@/be/db/schema";
+import { getCurrentAuth } from "@/be/services/auth";
 
 const updateProfileSchema = z.object({
   displayName: z.string().trim().min(2).max(80).optional(),

@@ -2,10 +2,10 @@ import crypto from "crypto";
 import QRCode from "qrcode";
 import { authenticator } from "otplib";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { user2fa } from "@/db/schema";
-import { getCurrentAuth } from "@/lib/auth";
-import { encryptSecret } from "@/lib/crypto";
+import { getDb } from "@/be/db";
+import { user2fa } from "@/be/db/schema";
+import { getCurrentAuth } from "@/be/services/auth";
+import { encryptSecret } from "@/be/services/crypto";
 
 export async function POST() {
   const auth = await getCurrentAuth();

@@ -1,15 +1,15 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { oauthAccounts, users } from "@/db/schema";
+import { getDb } from "@/be/db";
+import { oauthAccounts, users } from "@/be/db/schema";
 import {
   attachSessionCookie,
   createUserSession,
   generatePublicId,
   verifyOAuthStateToken,
-} from "@/lib/auth";
-import { removeVietnameseAccents } from "@/lib/search-normalizer";
+} from "@/be/services/auth";
+import { removeVietnameseAccents } from "@/shared/search-normalizer";
 
 interface GoogleUserInfo {
   sub: string;

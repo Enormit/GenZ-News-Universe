@@ -2,13 +2,13 @@ import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { user2fa, users } from "@/db/schema";
+import { getDb } from "@/be/db";
+import { user2fa, users } from "@/be/db/schema";
 import {
   attachSessionCookie,
   createTemp2faToken,
   createUserSession,
-} from "@/lib/auth";
+} from "@/be/services/auth";
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Email không hợp lệ").optional(),

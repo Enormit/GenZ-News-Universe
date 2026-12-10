@@ -18,10 +18,10 @@ import {
   KeyRound,
   Loader2,
 } from "lucide-react";
-import { Navbar } from "@/components/layout/navbar";
-import { StarfieldCanvas } from "@/components/cosmic/starfield-canvas";
-import { useLocale } from "@/components/providers/locale-provider";
-import { useAuth } from "@/components/providers/auth-provider";
+import { Navbar } from "@/fe/components/layout/navbar";
+import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
+import { useLocale } from "@/fe/components/providers/locale-provider";
+import { useAuth } from "@/fe/components/providers/auth-provider";
 
 const OAUTH_ERRORS: Record<string, string> = {
   google_not_configured: "Chưa cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.",

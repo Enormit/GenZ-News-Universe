@@ -1,14 +1,14 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { userSessions } from "@/db/schema";
+import { getDb } from "@/be/db";
+import { userSessions } from "@/be/db/schema";
 import {
   clearSessionCookie,
   SESSION_COOKIE_NAME,
   verifySessionJwt,
-} from "@/lib/auth";
-import { revokeActiveSession } from "@/lib/redis";
+} from "@/be/services/auth";
+import { revokeActiveSession } from "@/be/services/redis";
 
 export async function POST() {
   const cookieStore = await cookies();
