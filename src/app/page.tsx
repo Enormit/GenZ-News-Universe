@@ -102,8 +102,7 @@ export default function HomePage() {
 
     if (selectedPlanet === "for-you" && preferredSet.size > 0) {
       const matched = base.filter((s) => preferredSet.has(s.planetSlug));
-      const rest = base.filter((s) => !preferredSet.has(s.planetSlug));
-      return [...matched, ...rest];
+      return matched.length > 0 ? matched : base;
     }
 
     return base;

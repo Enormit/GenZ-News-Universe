@@ -17,19 +17,27 @@ async function main() {
 
   console.log("🌱 Bắt đầu seed dữ liệu chuẩn lên Neon PostgreSQL...");
 
-  // 1. Seed Planets
-  await db
-    .insert(planets)
-    .values(
-      PLANETS.map((p, idx) => ({
+  // 1. Seed / sync Planets metadata
+  for (const [idx, p] of PLANETS.entries()) {
+    await db
+      .insert(planets)
+      .values({
         slug: p.slug,
         nameVi: p.nameVi,
         nameEn: p.nameEn,
         colorHex: p.colorHex,
         sortOrder: idx,
-      }))
-    )
-    .onConflictDoNothing({ target: planets.slug });
+      })
+      .onConflictDoUpdate({
+        target: planets.slug,
+        set: {
+          nameVi: p.nameVi,
+          nameEn: p.nameEn,
+          colorHex: p.colorHex,
+          sortOrder: idx,
+        },
+      });
+  }
 
   const planetRows = await db.select().from(planets);
   const planetIdBySlug = new Map(planetRows.map((p) => [p.slug, p.id]));

@@ -31,11 +31,13 @@ export async function POST() {
         id: storyClusters.id,
         title: storyClusters.title,
         eli5Summary: storyClusters.eli5Summary,
+        tldrBullets: storyClusters.tldrBullets,
         planetId: storyClusters.planetId,
       })
       .from(storyClusters)
+      .where(eq(storyClusters.status, "PUBLISHED"))
       .orderBy(desc(storyClusters.publishedAt))
-      .limit(30);
+      .limit(120);
 
     if (stories.length === 0) {
       return NextResponse.json({
@@ -49,6 +51,7 @@ export async function POST() {
         id: s.id,
         title: s.title,
         summary: s.eli5Summary,
+        bullets: s.tldrBullets,
       }))
     );
 

@@ -10,7 +10,7 @@ import {
   updateStoryTranslations,
 } from "@/be/services/data-service";
 import { isUrlSeen, markUrlSeen } from "@/be/services/redis";
-import { summarizeArticleWithGemini } from "@/be/services/gemini";
+import { inferTopicFallback, summarizeArticleWithGemini } from "@/be/services/gemini";
 import { removeVietnameseAccents } from "@/shared/search-normalizer";
 import { StoryPreview } from "@/shared/mock-data";
 
@@ -139,7 +139,9 @@ export async function POST() {
         if (aiSummary) aiSummarizedCount += 1;
 
         const finalTitleVi = aiSummary?.titleVi || art.title;
-        const resolvedPlanet = aiSummary?.planetSlug || art.planetSlug;
+        const resolvedPlanet =
+          aiSummary?.planetSlug ||
+          inferTopicFallback(finalTitleVi, art.rawSnippet, art.planetSlug);
         const story: StoryPreview = {
           id: `live-${art.urlHash.slice(0, 10)}`,
           slug: `${slugify(finalTitleVi)}-${art.urlHash.slice(0, 6)}`,

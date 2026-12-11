@@ -40,7 +40,7 @@ export interface StoryPreview {
 
 export const PLANETS: PlanetItem[] = [
   { slug: "ai-tech", nameVi: "Công nghệ & AI", nameEn: "Tech & AI", colorHex: "#8B5CF6" },
-  { slug: "saigon", nameVi: "Sài Gòn & Đô thị", nameEn: "Saigon", colorHex: "#06B6D4" },
+  { slug: "saigon", nameVi: "Trong nước & Đô thị", nameEn: "Vietnam & Urban", colorHex: "#06B6D4" },
   { slug: "finance", nameVi: "Tài chính", nameEn: "Finance", colorHex: "#10B981" },
   { slug: "career", nameVi: "Sự nghiệp & IT", nameEn: "Career & IT", colorHex: "#F97316" },
   { slug: "education", nameVi: "Giáo dục", nameEn: "Education", colorHex: "#EAB308" },
