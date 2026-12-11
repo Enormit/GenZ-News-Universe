@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { count, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray } from "drizzle-orm";
 import { getDb } from "@/be/db";
 import {
   aiUsageLogs,
@@ -108,9 +108,16 @@ export async function removeAdminGeminiKey(): Promise<void> {
   await db.delete(systemSettings).where(eq(systemSettings.key, GEMINI_SETTING_KEY));
 }
 
+function getStartOfUtcDay(): Date {
+  const startOfDay = new Date();
+  startOfDay.setUTCHours(0, 0, 0, 0);
+  return startOfDay;
+}
+
 export async function logAiUsage(
   operation: "SUMMARIZE" | "EMBED" | "CHAT" | "TRANSLATE" | "QUERY_REWRITE",
-  model: string
+  model: string,
+  meta?: { userId?: string; promptTokens?: number; completionTokens?: number }
 ): Promise<void> {
   const db = getDb();
   if (!db) {
@@ -122,6 +129,9 @@ export async function logAiUsage(
     await db.insert(aiUsageLogs).values({
       operation,
       model,
+      userId: meta?.userId ?? null,
+      promptTokens: meta?.promptTokens ?? 0,
+      completionTokens: meta?.completionTokens ?? 0,
     });
   } catch {
     // Non-blocking telemetry
@@ -135,15 +145,54 @@ export async function fetchAiCallsTodayCount(): Promise<number> {
   }
 
   try {
-    const startOfDay = new Date();
-    startOfDay.setUTCHours(0, 0, 0, 0);
     const [row] = await db
       .select({ value: count() })
       .from(aiUsageLogs)
-      .where(gte(aiUsageLogs.createdAt, startOfDay));
+      .where(gte(aiUsageLogs.createdAt, getStartOfUtcDay()));
     return row?.value ?? 0;
   } catch {
     return getStoreSnapshot().aiCallsToday;
+  }
+}
+
+export async function fetchUserChatCallsToday(userId: string): Promise<number> {
+  const db = getDb();
+  if (!db) return 0;
+
+  try {
+    const [row] = await db
+      .select({ value: count() })
+      .from(aiUsageLogs)
+      .where(
+        and(
+          eq(aiUsageLogs.userId, userId),
+          eq(aiUsageLogs.operation, "CHAT"),
+          gte(aiUsageLogs.createdAt, getStartOfUtcDay())
+        )
+      );
+    return row?.value ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function fetchGlobalChatCallsToday(): Promise<number> {
+  const db = getDb();
+  if (!db) return 0;
+
+  try {
+    const [row] = await db
+      .select({ value: count() })
+      .from(aiUsageLogs)
+      .where(
+        and(
+          eq(aiUsageLogs.operation, "CHAT"),
+          gte(aiUsageLogs.createdAt, getStartOfUtcDay())
+        )
+      );
+    return row?.value ?? 0;
+  } catch {
+    return 0;
   }
 }
 

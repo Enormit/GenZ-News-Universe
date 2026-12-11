@@ -51,6 +51,15 @@ export default function HomePage() {
   const [chatLoading, setChatLoading] = useState(false);
   const [chatAnswer, setChatAnswer] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [chatQuota, setChatQuota] = useState<{
+    usedToday: number;
+    dailyLimit: number;
+    remainingToday: number;
+    maxChars: number;
+    cooldownSec: number;
+  } | null>(null);
+  const [chatCooldown, setChatCooldown] = useState(0);
+  const [chatCached, setChatCached] = useState(false);
 
   useEffect(() => {
     if (!manualFilter && user && planetSlugs.length > 0) {
@@ -60,6 +69,41 @@ export default function HomePage() {
       setTone(user.preferredTone);
     }
   }, [user, planetSlugs, manualFilter]);
+
+  useEffect(() => {
+    if (!user) {
+      setChatQuota(null);
+      return;
+    }
+    fetch("/api/stories/chat")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.data?.authenticated) {
+          setChatQuota({
+            usedToday: res.data.usedToday,
+            dailyLimit: res.data.dailyLimit,
+            remainingToday: res.data.remainingToday,
+            maxChars: res.data.maxChars,
+            cooldownSec: res.data.cooldownSec,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [user]);
+
+  useEffect(() => {
+    setChatAnswer(null);
+    setChatError(null);
+    setChatCached(false);
+  }, [activeStoryId]);
+
+  useEffect(() => {
+    if (chatCooldown <= 0) return;
+    const timer = setTimeout(() => {
+      setChatCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [chatCooldown]);
 
   useEffect(() => {
     fetch("/api/stories")
@@ -110,10 +154,20 @@ export default function HomePage() {
 
   const askStoryAi = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeStory || !chatInput.trim()) return;
+    if (
+      !user ||
+      !activeStory ||
+      chatLoading ||
+      chatCooldown > 0 ||
+      !chatInput.trim() ||
+      (chatQuota !== null && chatQuota.remainingToday <= 0)
+    ) {
+      return;
+    }
     setChatLoading(true);
     setChatError(null);
     setChatAnswer(null);
+    setChatCached(false);
     try {
       const res = await fetch("/api/stories/chat", {
         method: "POST",
@@ -127,12 +181,35 @@ export default function HomePage() {
 
       if (res?.success) {
         setChatAnswer(res.data.answer);
+        setChatCached(Boolean(res.data?.cached));
+        if (typeof res.data?.remainingToday === "number") {
+          setChatQuota((prev) => ({
+            usedToday: res.data.usedToday ?? prev?.usedToday ?? 0,
+            dailyLimit: res.data.dailyLimit ?? prev?.dailyLimit ?? 10,
+            remainingToday: res.data.remainingToday,
+            maxChars: prev?.maxChars ?? 240,
+            cooldownSec: res.data.cooldownSec ?? prev?.cooldownSec ?? 5,
+          }));
+        }
+        setChatCooldown(res.data?.cooldownSec ?? 5);
         setChatInput("");
       } else {
-        setChatError(res?.error || "Không thể kết nối AI");
+        setChatError(res?.error || (locale === "VI" ? "Không thể kết nối AI" : "AI request failed"));
+        if (typeof res?.data?.remainingToday === "number") {
+          setChatQuota((prev) => ({
+            usedToday: res.data.usedToday ?? prev?.usedToday ?? 0,
+            dailyLimit: res.data.dailyLimit ?? prev?.dailyLimit ?? 10,
+            remainingToday: res.data.remainingToday,
+            maxChars: prev?.maxChars ?? 240,
+            cooldownSec: prev?.cooldownSec ?? 5,
+          }));
+        }
+        if (typeof res?.data?.retryAfterSec === "number") {
+          setChatCooldown(res.data.retryAfterSec);
+        }
       }
     } catch {
-      setChatError("Lỗi kết nối máy chủ");
+      setChatError(locale === "VI" ? "Lỗi kết nối máy chủ" : "Server connection error");
     } finally {
       setChatLoading(false);
     }
@@ -635,39 +712,112 @@ export default function HomePage() {
 
                     {/* Inline Gemini AI Q&A Box */}
                     <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-                      <form onSubmit={askStoryAi} className="flex items-center gap-2">
-                        <input
-                          value={chatInput}
-                          onChange={(e) => setChatInput(e.target.value)}
-                          placeholder={
-                            locale === "VI"
-                              ? "Hỏi Gemini AI thêm về bài viết này..."
-                              : "Ask Gemini AI about this story..."
-                          }
-                          className="h-10 flex-1 rounded-full border border-slate-300 bg-white px-4 text-xs focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
-                        />
-                        <button
-                          type="submit"
-                          disabled={chatLoading || !chatInput.trim()}
-                          aria-label="Send AI question"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500 text-slate-950 hover:bg-cyan-400 disabled:opacity-40 cursor-pointer"
-                        >
-                          {chatLoading ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Send className="h-4 w-4" />
+                      {!user ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <Lock className="h-3.5 w-3.5 text-cyan-500" aria-hidden="true" />
+                            <span>
+                              {locale === "VI"
+                                ? "Đăng nhập để hỏi Gemini AI về bài viết này (10 lượt/ngày)"
+                                : "Sign in to ask Gemini AI about this story (10/day)"}
+                            </span>
+                          </span>
+                          <Link
+                            href="/login"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400 cursor-pointer"
+                          >
+                            <span>{locale === "VI" ? "Đăng nhập" : "Sign in"}</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="inline-flex items-center gap-1.5 font-mono font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+                              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{locale === "VI" ? "Hỏi Gemini AI" : "Ask Gemini AI"}</span>
+                            </span>
+                            <div className="flex items-center gap-2 font-mono">
+                              {chatQuota && (
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                                    chatQuota.remainingToday === 0
+                                      ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                      : chatQuota.remainingToday <= 2
+                                      ? "bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                                      : "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                                  }`}
+                                >
+                                  {locale === "VI"
+                                    ? `Còn ${chatQuota.remainingToday}/${chatQuota.dailyLimit} lượt hôm nay`
+                                    : `${chatQuota.remainingToday}/${chatQuota.dailyLimit} left today`}
+                                </span>
+                              )}
+                              <span className="text-slate-400">
+                                {chatInput.length}/{chatQuota?.maxChars ?? 240}
+                              </span>
+                            </div>
+                          </div>
+
+                          <form onSubmit={askStoryAi} className="flex items-center gap-2">
+                            <input
+                              value={chatInput}
+                              onChange={(e) => setChatInput(e.target.value)}
+                              maxLength={chatQuota?.maxChars ?? 240}
+                              disabled={
+                                chatLoading || (chatQuota !== null && chatQuota.remainingToday <= 0)
+                              }
+                              placeholder={
+                                chatQuota !== null && chatQuota.remainingToday <= 0
+                                  ? locale === "VI"
+                                    ? "Bạn đã hết lượt hỏi AI hôm nay."
+                                    : "You have used all AI questions today."
+                                  : locale === "VI"
+                                  ? "Hỏi Gemini AI thêm về bài viết này..."
+                                  : "Ask Gemini AI about this story..."
+                              }
+                              className="h-10 flex-1 rounded-full border border-slate-300 bg-white px-4 text-xs focus:border-cyan-500 focus:outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <button
+                              type="submit"
+                              disabled={
+                                chatLoading ||
+                                chatCooldown > 0 ||
+                                !chatInput.trim() ||
+                                (chatQuota !== null && chatQuota.remainingToday <= 0)
+                              }
+                              aria-label="Send AI question"
+                              className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500 px-3 text-xs font-bold text-slate-950 hover:bg-cyan-400 disabled:opacity-40 cursor-pointer"
+                            >
+                              {chatLoading ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : chatCooldown > 0 ? (
+                                <span className="font-mono">{chatCooldown}s</span>
+                              ) : (
+                                <Send className="h-4 w-4" />
+                              )}
+                            </button>
+                          </form>
+                          {chatAnswer && (
+                            <div className="mt-3 space-y-1">
+                              {chatCached && (
+                                <span className="inline-block rounded-full bg-slate-200 px-2 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                  {locale === "VI"
+                                    ? "Từ bộ nhớ đệm · không tốn lượt"
+                                    : "Cached answer · 0 quota used"}
+                                </span>
+                              )}
+                              <p className="whitespace-pre-line text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                                {chatAnswer}
+                              </p>
+                            </div>
                           )}
-                        </button>
-                      </form>
-                      {chatAnswer && (
-                        <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                          {chatAnswer}
-                        </p>
-                      )}
-                      {chatError && (
-                        <p className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-400">
-                          {chatError}
-                        </p>
+                          {chatError && (
+                            <p className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-400">
+                              {chatError}
+                            </p>
+                          )}
+                        </>
                       )}
                     </div>
 
