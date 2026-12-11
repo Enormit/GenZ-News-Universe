@@ -23,8 +23,9 @@ export async function GET(req: NextRequest) {
 
   if (planet === "for-you" && preferredSet.size > 0) {
     const preferred = filtered.filter((s) => preferredSet.has(s.planetSlug));
-    const others = filtered.filter((s) => !preferredSet.has(s.planetSlug));
-    filtered = [...preferred, ...others];
+    if (preferred.length > 0) {
+      filtered = preferred;
+    }
   }
 
   return NextResponse.json({
