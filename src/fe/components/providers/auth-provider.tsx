@@ -1,7 +1,8 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { AuthUserDTO } from "@/be/services/auth";
+import { clearUserScopedCache, invalidateCache } from "@/fe/lib/page-cache";
 
 interface AuthContextValue {
   user: AuthUserDTO | null;
@@ -23,22 +24,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [passwordExpired90d, setPasswordExpired90d] = useState(false);
   const [planetSlugs, setPlanetSlugs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const previousUserIdRef = useRef<string | null>(null);
+  const authInFlightRef = useRef<Promise<void> | null>(null);
 
   const refreshAuth = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json());
-      if (res?.success && res.data) {
-        setUser(res.data.user || null);
-        setTwoFaEnabled(Boolean(res.data.twoFaEnabled));
-        setPasswordAgeDays(res.data.passwordAgeDays ?? null);
-        setPasswordExpired90d(Boolean(res.data.passwordExpired90d));
-        setPlanetSlugs(Array.isArray(res.data.planetSlugs) ? res.data.planetSlugs : []);
-      }
-    } catch {
-      // Keep current state on network errors
-    } finally {
-      setLoading(false);
+    if (authInFlightRef.current) {
+      return authInFlightRef.current;
     }
+
+    const request = (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json());
+        if (res?.success && res.data) {
+          const nextUser: AuthUserDTO | null = res.data.user || null;
+          const nextUserId = nextUser?.id ?? null;
+          if (previousUserIdRef.current && previousUserIdRef.current !== nextUserId) {
+            clearUserScopedCache(previousUserIdRef.current);
+          }
+          previousUserIdRef.current = nextUserId;
+
+          setUser(nextUser);
+          setTwoFaEnabled(Boolean(res.data.twoFaEnabled));
+          setPasswordAgeDays(res.data.passwordAgeDays ?? null);
+          setPasswordExpired90d(Boolean(res.data.passwordExpired90d));
+          setPlanetSlugs(Array.isArray(res.data.planetSlugs) ? res.data.planetSlugs : []);
+        }
+      } catch {
+        // Keep current state on network errors
+      } finally {
+        authInFlightRef.current = null;
+        setLoading(false);
+      }
+    })();
+
+    authInFlightRef.current = request;
+    return request;
   }, []);
 
   useEffect(() => {
@@ -47,6 +67,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    clearUserScopedCache(previousUserIdRef.current ?? undefined);
+    invalidateCache("home:");
+    previousUserIdRef.current = null;
     setUser(null);
     setTwoFaEnabled(false);
     setPasswordAgeDays(null);

@@ -25,6 +25,12 @@ import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useAuth } from "@/fe/components/providers/auth-provider";
+import {
+  fetchWithPageCache,
+  getCachedValue,
+  invalidateCache,
+  setCachedValue,
+} from "@/fe/lib/page-cache";
 
 interface FriendItem {
   friendshipId: string;
@@ -69,6 +75,12 @@ interface TaggedThreadItem {
   createdAt: string;
 }
 
+interface FriendsBundle {
+  friends: FriendItem[];
+  incomingRequests: RequestItem[];
+  outgoingRequests: RequestItem[];
+}
+
 function formatRelativeTime(iso: string, locale: "VI" | "EN"): string {
   const diffMin = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
   if (diffMin < 60) {
@@ -91,10 +103,18 @@ export default function FriendsPage() {
   const [connectTarget, setConnectTarget] = useState<string | null>(null);
   const [copiedMode, setCopiedMode] = useState<"id" | "link" | null>(null);
 
-  const [friends, setFriends] = useState<FriendItem[]>([]);
-  const [incomingRequests, setIncomingRequests] = useState<RequestItem[]>([]);
-  const [outgoingRequests, setOutgoingRequests] = useState<RequestItem[]>([]);
-  const [taggedThreads, setTaggedThreads] = useState<TaggedThreadItem[]>([]);
+  const [friends, setFriends] = useState<FriendItem[]>(() =>
+    user ? getCachedValue<FriendsBundle>(`friends:${user.id}`)?.friends ?? [] : []
+  );
+  const [incomingRequests, setIncomingRequests] = useState<RequestItem[]>(() =>
+    user ? getCachedValue<FriendsBundle>(`friends:${user.id}`)?.incomingRequests ?? [] : []
+  );
+  const [outgoingRequests, setOutgoingRequests] = useState<RequestItem[]>(() =>
+    user ? getCachedValue<FriendsBundle>(`friends:${user.id}`)?.outgoingRequests ?? [] : []
+  );
+  const [taggedThreads, setTaggedThreads] = useState<TaggedThreadItem[]>(() =>
+    user ? getCachedValue<TaggedThreadItem[]>(`tags:${user.id}`) ?? [] : []
+  );
   const [loadingData, setLoadingData] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -105,29 +125,65 @@ export default function FriendsPage() {
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const loadFriendsAndTags = useCallback(async () => {
-    setLoadingData(true);
-    try {
-      const [friendsRes, tagsRes] = await Promise.all([
-        fetch("/api/friends").then((r) => r.json()),
-        fetch("/api/stories/tags").then((r) => r.json()),
-      ]);
-      if (friendsRes?.success && friendsRes.data) {
-        setFriends(friendsRes.data.friends || []);
-        setIncomingRequests(friendsRes.data.incomingRequests || []);
-        setOutgoingRequests(friendsRes.data.outgoingRequests || []);
+  const loadFriendsAndTags = useCallback(
+    async (force = false) => {
+      if (!user) return;
+      const friendsKey = `friends:${user.id}`;
+      const tagsKey = `tags:${user.id}`;
+
+      const cachedFriends = !force ? getCachedValue<FriendsBundle>(friendsKey) : undefined;
+      const cachedTags = !force ? getCachedValue<TaggedThreadItem[]>(tagsKey) : undefined;
+
+      if (cachedFriends) {
+        setFriends(cachedFriends.friends || []);
+        setIncomingRequests(cachedFriends.incomingRequests || []);
+        setOutgoingRequests(cachedFriends.outgoingRequests || []);
       }
-      if (tagsRes?.success && Array.isArray(tagsRes.data)) {
-        setTaggedThreads(tagsRes.data);
+      if (cachedTags) {
+        setTaggedThreads(cachedTags);
       }
-    } finally {
-      setLoadingData(false);
-    }
-  }, []);
+      if (cachedFriends && cachedTags) {
+        return;
+      }
+
+      setLoadingData(true);
+      try {
+        const [friendsData, tagsData] = await Promise.all([
+          fetchWithPageCache<FriendsBundle>(
+            friendsKey,
+            async () => {
+              const r = await fetch("/api/friends").then((res) => res.json());
+              return r?.success && r.data ? r.data : undefined;
+            },
+            { force }
+          ),
+          fetchWithPageCache<TaggedThreadItem[]>(
+            tagsKey,
+            async () => {
+              const r = await fetch("/api/stories/tags").then((res) => res.json());
+              return r?.success && Array.isArray(r.data) ? r.data : undefined;
+            },
+            { force }
+          ),
+        ]);
+        if (friendsData) {
+          setFriends(friendsData.friends || []);
+          setIncomingRequests(friendsData.incomingRequests || []);
+          setOutgoingRequests(friendsData.outgoingRequests || []);
+        }
+        if (tagsData) {
+          setTaggedThreads(tagsData);
+        }
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    [user]
+  );
 
   useEffect(() => {
     if (!user) return;
-    loadFriendsAndTags().catch(() => {});
+    loadFriendsAndTags(false).catch(() => {});
 
     const origin = window.location.origin;
     const url = `${origin}/friends?connect=${encodeURIComponent(user.publicId)}`;
@@ -160,14 +216,25 @@ export default function FriendsPage() {
       return;
     }
 
+    const searchKey = `user-search:${user.id}:${trimmed.toLowerCase()}`;
+    const cachedSearch = getCachedValue<SearchUserResult[]>(searchKey);
+    if (cachedSearch) {
+      setSearchResults(cachedSearch);
+      setSearching(false);
+      return;
+    }
+
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`/api/users/search?q=${encodeURIComponent(trimmed)}`).then((r) =>
-          r.json()
-        );
-        if (res?.success && Array.isArray(res.data)) {
-          setSearchResults(res.data);
+        const results = await fetchWithPageCache<SearchUserResult[]>(searchKey, async () => {
+          const res = await fetch(`/api/users/search?q=${encodeURIComponent(trimmed)}`).then(
+            (r) => r.json()
+          );
+          return res?.success && Array.isArray(res.data) ? res.data : undefined;
+        });
+        if (results) {
+          setSearchResults(results);
         }
       } finally {
         setSearching(false);
@@ -210,12 +277,21 @@ export default function FriendsPage() {
         if (payload.identifier && payload.identifier === connectTarget) {
           setConnectTarget(null);
         }
-        await loadFriendsAndTags();
-        if (search.trim().replace(/^@+/, "").length >= 2) {
-          const sRes = await fetch(`/api/users/search?q=${encodeURIComponent(search.trim())}`).then(
-            (r) => r.json()
+        if (user) invalidateCache(`user-search:${user.id}:`);
+        await loadFriendsAndTags(true);
+        if (search.trim().replace(/^@+/, "").length >= 2 && user) {
+          const trimmed = search.trim();
+          const sResults = await fetchWithPageCache<SearchUserResult[]>(
+            `user-search:${user.id}:${trimmed.toLowerCase()}`,
+            async () => {
+              const sRes = await fetch(`/api/users/search?q=${encodeURIComponent(trimmed)}`).then(
+                (r) => r.json()
+              );
+              return sRes?.success && Array.isArray(sRes.data) ? sRes.data : undefined;
+            },
+            { force: true }
           );
-          if (sRes?.success) setSearchResults(sRes.data || []);
+          if (sResults) setSearchResults(sResults);
         }
       } else {
         setFeedback({
@@ -250,7 +326,8 @@ export default function FriendsPage() {
               ? "Đã từ chối lời mời."
               : "Friend request declined.",
         });
-        await loadFriendsAndTags();
+        if (user) invalidateCache(`user-search:${user.id}:`);
+        await loadFriendsAndTags(true);
       } else {
         setFeedback({ ok: false, text: res?.error || "Action failed" });
       }
@@ -268,7 +345,8 @@ export default function FriendsPage() {
       }).then((r) => r.json());
 
       if (res?.success) {
-        await loadFriendsAndTags();
+        if (user) invalidateCache(`user-search:${user.id}:`);
+        await loadFriendsAndTags(true);
       } else {
         setFeedback({ ok: false, text: res?.error || "Failed to remove" });
       }
@@ -278,7 +356,11 @@ export default function FriendsPage() {
   };
 
   const markTagRead = async (tagId: string) => {
-    setTaggedThreads((prev) => prev.map((t) => (t.id === tagId ? { ...t, isRead: true } : t)));
+    setTaggedThreads((prev) => {
+      const next = prev.map((t) => (t.id === tagId ? { ...t, isRead: true } : t));
+      if (user) setCachedValue(`tags:${user.id}`, next);
+      return next;
+    });
     fetch("/api/stories/tags", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

@@ -20,6 +20,12 @@ import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useAuth } from "@/fe/components/providers/auth-provider";
+import {
+  fetchWithPageCache,
+  getCachedValue,
+  invalidateCache,
+  setCachedValue,
+} from "@/fe/lib/page-cache";
 import { PLANETS } from "@/shared/mock-data";
 
 type TabId = "profile" | "topics" | "security" | "devices" | "notifications";
@@ -66,7 +72,9 @@ export default function SettingsPage() {
   const [logoutOthersOnPw, setLogoutOthersOnPw] = useState(true);
 
   // Sessions state
-  const [devices, setDevices] = useState<DeviceSession[]>([]);
+  const [devices, setDevices] = useState<DeviceSession[]>(() =>
+    user ? getCachedValue<DeviceSession[]>(`sessions:${user.id}`) ?? [] : []
+  );
 
   useEffect(() => {
     if (user) {
@@ -79,16 +87,28 @@ export default function SettingsPage() {
     setSelectedTopics(planetSlugs || []);
   }, [user, planetSlugs]);
 
-  const loadDevices = async () => {
-    const res = await fetch("/api/auth/sessions").then((r) => r.json());
-    if (res?.success && Array.isArray(res.data)) {
-      setDevices(res.data);
+  const loadDevices = async (force = false) => {
+    if (!user) return;
+    const cacheKey = `sessions:${user.id}`;
+    const cached = !force ? getCachedValue<DeviceSession[]>(cacheKey) : undefined;
+    if (cached) {
+      setDevices(cached);
+      return;
     }
+    const rows = await fetchWithPageCache<DeviceSession[]>(
+      cacheKey,
+      async () => {
+        const res = await fetch("/api/auth/sessions").then((r) => r.json());
+        return res?.success && Array.isArray(res.data) ? res.data : undefined;
+      },
+      { force }
+    );
+    if (rows) setDevices(rows);
   };
 
   useEffect(() => {
     if (user && tab === "devices") {
-      loadDevices().catch(() => {});
+      loadDevices(false).catch(() => {});
     }
   }, [user, tab]);
 
@@ -163,6 +183,9 @@ export default function SettingsPage() {
     if (res?.success) {
       setCurrentPassword("");
       setNewPassword("");
+      if (logoutOthersOnPw && user) {
+        invalidateCache(`sessions:${user.id}`);
+      }
       await refreshAuth();
       setStatusMsg({
         ok: true,
@@ -177,14 +200,14 @@ export default function SettingsPage() {
     const res = await fetch(`/api/auth/sessions?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     }).then((r) => r.json());
-    if (res?.success) await loadDevices();
+    if (res?.success) await loadDevices(true);
   };
 
   const logoutOtherDevices = async () => {
     const res = await fetch("/api/auth/sessions?others=true", {
       method: "DELETE",
     }).then((r) => r.json());
-    if (res?.success) await loadDevices();
+    if (res?.success) await loadDevices(true);
   };
 
   const updateReengageDays = async (days: number) => {
@@ -219,6 +242,9 @@ export default function SettingsPage() {
       }).then((r) => r.json());
 
       if (res?.success) {
+        setCachedValue("home:tone", preferredTone);
+        invalidateCache("home:selectedPlanet");
+        invalidateCache("home:manualFilter");
         await refreshAuth();
         setStatusMsg({
           ok: true,

@@ -30,6 +30,12 @@ import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useAuth } from "@/fe/components/providers/auth-provider";
+import {
+  fetchWithPageCache,
+  getCachedValue,
+  invalidateCache,
+  setCachedValue,
+} from "@/fe/lib/page-cache";
 
 interface SourceRow {
   id: string;
@@ -63,8 +69,16 @@ const CHART_DATA = [
 export default function AdminPage() {
   const { locale } = useLocale();
   const { user, loading: authLoading, refreshAuth } = useAuth();
-  const [sources, setSources] = useState<SourceRow[]>([]);
-  const [keyStatus, setKeyStatus] = useState<AiKeyStatus | null>(null);
+  const [sources, setSources] = useState<SourceRow[]>(() =>
+    user?.role === "ADMIN"
+      ? getCachedValue<SourceRow[]>(`admin-sources:${user.id}`) ?? []
+      : []
+  );
+  const [keyStatus, setKeyStatus] = useState<AiKeyStatus | null>(() =>
+    user?.role === "ADMIN"
+      ? getCachedValue<AiKeyStatus>(`admin-key:${user.id}`) ?? null
+      : null
+  );
   const [newSourceName, setNewSourceName] = useState("");
   const [newSourceUrl, setNewSourceUrl] = useState("");
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
@@ -74,18 +88,43 @@ export default function AdminPage() {
   const [reclassifying, setReclassifying] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
 
-  const loadAdminData = async () => {
-    const [keyRes, srcRes] = await Promise.all([
-      fetch("/api/admin/ai-key").then((r) => r.json()),
-      fetch("/api/admin/sources").then((r) => r.json()),
+  const loadAdminData = async (force = false) => {
+    if (!user || user.role !== "ADMIN") return;
+    const keyCacheKey = `admin-key:${user.id}`;
+    const srcCacheKey = `admin-sources:${user.id}`;
+
+    const cachedKey = !force ? getCachedValue<AiKeyStatus>(keyCacheKey) : undefined;
+    const cachedSrc = !force ? getCachedValue<SourceRow[]>(srcCacheKey) : undefined;
+
+    if (cachedKey) setKeyStatus(cachedKey);
+    if (cachedSrc) setSources(cachedSrc);
+    if (cachedKey && cachedSrc) return;
+
+    const [keyData, srcData] = await Promise.all([
+      fetchWithPageCache<AiKeyStatus>(
+        keyCacheKey,
+        async () => {
+          const r = await fetch("/api/admin/ai-key").then((res) => res.json());
+          return r?.success ? r.data : undefined;
+        },
+        { force }
+      ),
+      fetchWithPageCache<SourceRow[]>(
+        srcCacheKey,
+        async () => {
+          const r = await fetch("/api/admin/sources").then((res) => res.json());
+          return r?.success ? r.data : undefined;
+        },
+        { force }
+      ),
     ]);
-    if (keyRes?.success) setKeyStatus(keyRes.data);
-    if (srcRes?.success) setSources(srcRes.data);
+    if (keyData) setKeyStatus(keyData);
+    if (srcData) setSources(srcData);
   };
 
   useEffect(() => {
     if (user?.role === "ADMIN") {
-      loadAdminData().catch(() => {});
+      loadAdminData(false).catch(() => {});
     }
   }, [user]);
 
@@ -106,7 +145,10 @@ export default function AdminPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     }).then((r) => r.json());
-    if (res?.success) setSources(res.data);
+    if (res?.success) {
+      setSources(res.data);
+      if (user) setCachedValue(`admin-sources:${user.id}`, res.data);
+    }
   };
 
   const addSource = async (e: React.FormEvent) => {
@@ -118,7 +160,11 @@ export default function AdminPage() {
       body: JSON.stringify({ name: newSourceName.trim(), url: newSourceUrl.trim() }),
     }).then((r) => r.json());
     if (res?.success) {
-      setSources((prev) => [res.data, ...prev]);
+      setSources((prev) => {
+        const next = [res.data, ...prev];
+        if (user) setCachedValue(`admin-sources:${user.id}`, next);
+        return next;
+      });
       setNewSourceName("");
       setNewSourceUrl("");
     }
@@ -137,6 +183,7 @@ export default function AdminPage() {
     }).then((r) => r.json());
     if (res?.success && Array.isArray(res.data)) {
       setSources(res.data);
+      if (user) setCachedValue(`admin-sources:${user.id}`, res.data);
       setSyncMessage(
         locale === "VI" ? `Đã xóa nguồn "${name}".` : `Deleted source "${name}".`
       );
@@ -149,13 +196,14 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/crawler/sync", { method: "POST" }).then((r) => r.json());
       if (res?.success) {
+        invalidateCache("stories:list");
         setSources(res.data.sources);
         setSyncMessage(
           locale === "VI"
             ? `Đã quét ${res.data.sourcesScanned} nguồn · Thêm ${res.data.newStoriesAdded} bài mới (${res.data.aiSummarizedCount} bài tóm tắt bằng Gemini).`
             : `Scanned ${res.data.sourcesScanned} sources · Added ${res.data.newStoriesAdded} stories (${res.data.aiSummarizedCount} summarized by Gemini).`
         );
-        await loadAdminData();
+        await loadAdminData(true);
       }
     } finally {
       setSyncing(false);
@@ -168,12 +216,13 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/admin/reclassify", { method: "POST" }).then((r) => r.json());
       if (res?.success) {
+        invalidateCache("stories:list");
         setSyncMessage(
           locale === "VI"
             ? `Đã kiểm tra ${res.data.totalChecked} tin · Cập nhật lại chủ đề cho ${res.data.updatedCount} tin.`
             : `Checked ${res.data.totalChecked} stories · Reclassified ${res.data.updatedCount} stories.`
         );
-        await loadAdminData();
+        await loadAdminData(true);
       } else {
         setSyncMessage(res?.error || (locale === "VI" ? "Phân loại lại thất bại." : "Reclassification failed."));
       }
@@ -198,7 +247,7 @@ export default function AdminPage() {
         ok: true,
         text: locale === "VI" ? "Key hợp lệ! Đã mã hóa AES-256 và lưu." : "Key verified & AES-256 encrypted!",
       });
-      await loadAdminData();
+      await loadAdminData(true);
     } else {
       setKeyMessage({ ok: false, text: res?.error || "Failed to save key" });
     }
@@ -219,7 +268,7 @@ export default function AdminPage() {
           ok: true,
           text: `Gemini ${res.data.model} OK (${res.data.latencyMs}ms)`,
         });
-        await loadAdminData();
+        await loadAdminData(true);
       } else {
         setKeyMessage({ ok: false, text: res?.data?.message || res?.error || "Connection failed" });
       }

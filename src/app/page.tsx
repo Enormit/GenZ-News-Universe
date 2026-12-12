@@ -28,48 +28,78 @@ import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useAuth } from "@/fe/components/providers/auth-provider";
+import {
+  fetchWithPageCache,
+  getCachedValue,
+  invalidateCache,
+  setCachedValue,
+} from "@/fe/lib/page-cache";
 import { MOCK_STORIES, PLANETS, StoryPreview } from "@/shared/mock-data";
 
 type ReadingTone = "TLDR" | "ELI5" | "DEEP";
 
+interface ChatQuotaState {
+  usedToday: number;
+  dailyLimit: number;
+  remainingToday: number;
+  maxChars: number;
+  cooldownSec: number;
+}
+
+interface TagFriendOption {
+  userId: string;
+  displayName: string;
+  username: string;
+  publicId: string;
+}
+
 export default function HomePage() {
   const { locale, t } = useLocale();
   const { user, planetSlugs } = useAuth();
-  const [stories, setStories] = useState<StoryPreview[]>(MOCK_STORIES);
-  const [selectedPlanet, setSelectedPlanet] = useState<string>("all");
-  const [manualFilter, setManualFilter] = useState(false);
+  const [stories, setStories] = useState<StoryPreview[]>(
+    () => getCachedValue<StoryPreview[]>("stories:list") ?? MOCK_STORIES
+  );
+  const [selectedPlanet, setSelectedPlanet] = useState<string>(
+    () => getCachedValue<string>("home:selectedPlanet") ?? "all"
+  );
+  const [manualFilter, setManualFilter] = useState<boolean>(
+    () => getCachedValue<boolean>("home:manualFilter") ?? false
+  );
   const [showCustomTopics, setShowCustomTopics] = useState(false);
-  const [activeStoryId, setActiveStoryId] = useState<string>(MOCK_STORIES[0].id);
-  const [tone, setTone] = useState<ReadingTone>("TLDR");
+  const [activeStoryId, setActiveStoryId] = useState<string>(
+    () =>
+      getCachedValue<string>("home:activeStoryId") ??
+      getCachedValue<StoryPreview[]>("stories:list")?.[0]?.id ??
+      MOCK_STORIES[0].id
+  );
+  const [tone, setTone] = useState<ReadingTone>(
+    () => getCachedValue<ReadingTone>("home:tone") ?? "TLDR"
+  );
   const [bookmarked, setBookmarked] = useState<Record<string, boolean>>({});
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatAnswer, setChatAnswer] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
-  const [chatQuota, setChatQuota] = useState<{
-    usedToday: number;
-    dailyLimit: number;
-    remainingToday: number;
-    maxChars: number;
-    cooldownSec: number;
-  } | null>(null);
+  const [chatQuota, setChatQuota] = useState<ChatQuotaState | null>(null);
   const [chatCooldown, setChatCooldown] = useState(0);
   const [chatCached, setChatCached] = useState(false);
 
   const [tagPanelOpen, setTagPanelOpen] = useState(false);
-  const [tagFriends, setTagFriends] = useState<
-    Array<{ userId: string; displayName: string; username: string; publicId: string }>
-  >([]);
+  const [tagFriends, setTagFriends] = useState<TagFriendOption[]>([]);
   const [tagFriendId, setTagFriendId] = useState("");
   const [tagNote, setTagNote] = useState("");
   const [tagLoading, setTagLoading] = useState(false);
   const [tagFeedback, setTagFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
+    setCachedValue("home:activeStoryId", activeStoryId);
+  }, [activeStoryId]);
+
+  useEffect(() => {
     if (!manualFilter && user && planetSlugs.length > 0) {
       setSelectedPlanet("for-you");
     }
-    if (user?.preferredTone) {
+    if (user?.preferredTone && !getCachedValue<ReadingTone>("home:tone")) {
       setTone(user.preferredTone);
     }
   }, [user, planetSlugs, manualFilter]);
@@ -79,18 +109,28 @@ export default function HomePage() {
       setChatQuota(null);
       return;
     }
-    fetch("/api/stories/chat")
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success && res.data?.authenticated) {
-          setChatQuota({
-            usedToday: res.data.usedToday,
-            dailyLimit: res.data.dailyLimit,
-            remainingToday: res.data.remainingToday,
-            maxChars: res.data.maxChars,
-            cooldownSec: res.data.cooldownSec,
-          });
-        }
+    const cacheKey = `chat-quota:${user.id}`;
+    const cached = getCachedValue<ChatQuotaState>(cacheKey);
+    if (cached) {
+      setChatQuota(cached);
+      return;
+    }
+
+    fetchWithPageCache<ChatQuotaState>(cacheKey, async () => {
+      const res = await fetch("/api/stories/chat").then((r) => r.json());
+      if (res?.success && res.data?.authenticated) {
+        return {
+          usedToday: res.data.usedToday,
+          dailyLimit: res.data.dailyLimit,
+          remainingToday: res.data.remainingToday,
+          maxChars: res.data.maxChars,
+          cooldownSec: res.data.cooldownSec,
+        };
+      }
+      return undefined;
+    })
+      .then((quota) => {
+        if (quota) setChatQuota(quota);
       })
       .catch(() => {});
   }, [user]);
@@ -104,13 +144,25 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!user || !tagPanelOpen) return;
-    fetch("/api/friends")
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success && Array.isArray(res.data?.friends)) {
-          setTagFriends(res.data.friends);
-          if (res.data.friends.length > 0 && !tagFriendId) {
-            setTagFriendId(res.data.friends[0].userId);
+    const cacheKey = `friends:${user.id}`;
+    const cached = getCachedValue<{ friends?: TagFriendOption[] }>(cacheKey);
+    if (cached && Array.isArray(cached.friends)) {
+      setTagFriends(cached.friends);
+      if (cached.friends.length > 0 && !tagFriendId) {
+        setTagFriendId(cached.friends[0].userId);
+      }
+      return;
+    }
+
+    fetchWithPageCache<{ friends?: TagFriendOption[] }>(cacheKey, async () => {
+      const res = await fetch("/api/friends").then((r) => r.json());
+      return res?.success && res.data ? res.data : undefined;
+    })
+      .then((data) => {
+        if (data && Array.isArray(data.friends)) {
+          setTagFriends(data.friends);
+          if (data.friends.length > 0 && !tagFriendId) {
+            setTagFriendId(data.friends[0].userId);
           }
         }
       })
@@ -126,22 +178,36 @@ export default function HomePage() {
   }, [chatCooldown]);
 
   useEffect(() => {
-    fetch("/api/stories")
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
-          setStories(res.data);
-          const storyParam = new URLSearchParams(window.location.search).get("story");
-          const matched = storyParam
-            ? res.data.find((s: StoryPreview) => s.id === storyParam)
-            : null;
-          if (matched) {
-            setManualFilter(true);
-            setSelectedPlanet("all");
-            setActiveStoryId(matched.id);
-          } else {
-            setActiveStoryId(res.data[0].id);
-          }
+    const applyLoadedStories = (loaded: StoryPreview[]) => {
+      setStories(loaded);
+      const storyParam = new URLSearchParams(window.location.search).get("story");
+      const matched = storyParam ? loaded.find((s) => s.id === storyParam) : null;
+      if (matched) {
+        setManualFilter(true);
+        setSelectedPlanet("all");
+        setActiveStoryId(matched.id);
+      } else {
+        setActiveStoryId((prev) =>
+          loaded.some((s) => s.id === prev) ? prev : loaded[0].id
+        );
+      }
+    };
+
+    const cachedStories = getCachedValue<StoryPreview[]>("stories:list");
+    if (cachedStories && cachedStories.length > 0) {
+      applyLoadedStories(cachedStories);
+      return;
+    }
+
+    fetchWithPageCache<StoryPreview[]>("stories:list", async () => {
+      const res = await fetch("/api/stories").then((r) => r.json());
+      return res?.success && Array.isArray(res.data) && res.data.length > 0
+        ? res.data
+        : undefined;
+    })
+      .then((loaded) => {
+        if (loaded && loaded.length > 0) {
+          applyLoadedStories(loaded);
         }
       })
       .catch(() => {});
@@ -159,6 +225,8 @@ export default function HomePage() {
   const selectTopic = (slug: string) => {
     setManualFilter(true);
     setSelectedPlanet(slug);
+    setCachedValue("home:manualFilter", true);
+    setCachedValue("home:selectedPlanet", slug);
   };
 
   const filteredStories = useMemo(() => {
@@ -208,26 +276,34 @@ export default function HomePage() {
         setChatAnswer(res.data.answer);
         setChatCached(Boolean(res.data?.cached));
         if (typeof res.data?.remainingToday === "number") {
-          setChatQuota((prev) => ({
-            usedToday: res.data.usedToday ?? prev?.usedToday ?? 0,
-            dailyLimit: res.data.dailyLimit ?? prev?.dailyLimit ?? 10,
-            remainingToday: res.data.remainingToday,
-            maxChars: prev?.maxChars ?? 240,
-            cooldownSec: res.data.cooldownSec ?? prev?.cooldownSec ?? 5,
-          }));
+          setChatQuota((prev) => {
+            const nextQuota: ChatQuotaState = {
+              usedToday: res.data.usedToday ?? prev?.usedToday ?? 0,
+              dailyLimit: res.data.dailyLimit ?? prev?.dailyLimit ?? 10,
+              remainingToday: res.data.remainingToday,
+              maxChars: prev?.maxChars ?? 240,
+              cooldownSec: res.data.cooldownSec ?? prev?.cooldownSec ?? 5,
+            };
+            setCachedValue(`chat-quota:${user.id}`, nextQuota);
+            return nextQuota;
+          });
         }
         setChatCooldown(res.data?.cooldownSec ?? 5);
         setChatInput("");
       } else {
         setChatError(res?.error || (locale === "VI" ? "Không thể kết nối AI" : "AI request failed"));
         if (typeof res?.data?.remainingToday === "number") {
-          setChatQuota((prev) => ({
-            usedToday: res.data.usedToday ?? prev?.usedToday ?? 0,
-            dailyLimit: res.data.dailyLimit ?? prev?.dailyLimit ?? 10,
-            remainingToday: res.data.remainingToday,
-            maxChars: prev?.maxChars ?? 240,
-            cooldownSec: prev?.cooldownSec ?? 5,
-          }));
+          setChatQuota((prev) => {
+            const nextQuota: ChatQuotaState = {
+              usedToday: res.data.usedToday ?? prev?.usedToday ?? 0,
+              dailyLimit: res.data.dailyLimit ?? prev?.dailyLimit ?? 10,
+              remainingToday: res.data.remainingToday,
+              maxChars: prev?.maxChars ?? 240,
+              cooldownSec: prev?.cooldownSec ?? 5,
+            };
+            setCachedValue(`chat-quota:${user.id}`, nextQuota);
+            return nextQuota;
+          });
         }
         if (typeof res?.data?.retryAfterSec === "number") {
           setChatCooldown(res.data.retryAfterSec);
@@ -257,6 +333,7 @@ export default function HomePage() {
       }).then((r) => r.json());
 
       if (res?.success) {
+        invalidateCache(`tags:${user.id}`);
         setTagNote("");
         setTagFeedback({
           ok: true,
@@ -409,7 +486,7 @@ export default function HomePage() {
                 {selectedPlanet !== "all" && (
                   <button
                     type="button"
-                    onClick={() => setSelectedPlanet("all")}
+                    onClick={() => selectTopic("all")}
                     className="font-mono text-xs text-cyan-600 hover:underline dark:text-cyan-400 cursor-pointer"
                   >
                     {locale === "VI" ? "Xem tất cả" : "Show all"}
@@ -529,7 +606,10 @@ export default function HomePage() {
                             role="tab"
                             type="button"
                             aria-selected={tone === item}
-                            onClick={() => setTone(item)}
+                            onClick={() => {
+                              setTone(item);
+                              setCachedValue("home:tone", item);
+                            }}
                             className={`rounded-full px-3.5 py-1.5 font-mono text-xs font-bold transition-all cursor-pointer ${
                               tone === item
                                 ? "bg-slate-950 text-white dark:bg-cyan-400 dark:text-slate-950"
@@ -969,7 +1049,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => {
-                setSelectedPlanet("all");
+                selectTopic("all");
                 setShowCustomTopics(false);
               }}
               className="mt-4 rounded-full bg-cyan-500 px-5 py-2 text-sm font-bold text-slate-950 cursor-pointer"

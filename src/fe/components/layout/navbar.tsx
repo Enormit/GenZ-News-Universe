@@ -22,7 +22,8 @@ import {
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useTheme } from "@/fe/components/providers/theme-provider";
 import { useAuth } from "@/fe/components/providers/auth-provider";
-import { MOCK_STORIES, PLANETS } from "@/shared/mock-data";
+import { getCachedValue } from "@/fe/lib/page-cache";
+import { MOCK_STORIES, PLANETS, StoryPreview } from "@/shared/mock-data";
 import { normalizeTelexQuery } from "@/shared/search-normalizer";
 
 export function Navbar() {
@@ -47,13 +48,14 @@ export function Navbar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const searchableStories = getCachedValue<StoryPreview[]>("stories:list") ?? MOCK_STORIES;
   const cmdResults = cmdQuery.trim()
-    ? MOCK_STORIES.filter((s) => {
+    ? searchableStories.filter((s) => {
         const { rawUnaccent, telexNormalized } = normalizeTelexQuery(cmdQuery);
         const hay = `${s.titleUnaccent} ${s.titleEn.toLowerCase()}`;
         return hay.includes(rawUnaccent) || hay.includes(telexNormalized);
       })
-    : MOCK_STORIES.slice(0, 3);
+    : searchableStories.slice(0, 3);
 
   const navLinks = [
     { href: "/", label: t.nav.feed, icon: Compass },
