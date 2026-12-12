@@ -61,6 +61,15 @@ export default function HomePage() {
   const [chatCooldown, setChatCooldown] = useState(0);
   const [chatCached, setChatCached] = useState(false);
 
+  const [tagPanelOpen, setTagPanelOpen] = useState(false);
+  const [tagFriends, setTagFriends] = useState<
+    Array<{ userId: string; displayName: string; username: string; publicId: string }>
+  >([]);
+  const [tagFriendId, setTagFriendId] = useState("");
+  const [tagNote, setTagNote] = useState("");
+  const [tagLoading, setTagLoading] = useState(false);
+  const [tagFeedback, setTagFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
   useEffect(() => {
     if (!manualFilter && user && planetSlugs.length > 0) {
       setSelectedPlanet("for-you");
@@ -95,7 +104,23 @@ export default function HomePage() {
     setChatAnswer(null);
     setChatError(null);
     setChatCached(false);
+    setTagFeedback(null);
   }, [activeStoryId]);
+
+  useEffect(() => {
+    if (!user || !tagPanelOpen) return;
+    fetch("/api/friends")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data?.friends)) {
+          setTagFriends(res.data.friends);
+          if (res.data.friends.length > 0 && !tagFriendId) {
+            setTagFriendId(res.data.friends[0].userId);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [user, tagPanelOpen, tagFriendId]);
 
   useEffect(() => {
     if (chatCooldown <= 0) return;
@@ -111,7 +136,17 @@ export default function HomePage() {
       .then((res) => {
         if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
           setStories(res.data);
-          setActiveStoryId(res.data[0].id);
+          const storyParam = new URLSearchParams(window.location.search).get("story");
+          const matched = storyParam
+            ? res.data.find((s: StoryPreview) => s.id === storyParam)
+            : null;
+          if (matched) {
+            setManualFilter(true);
+            setSelectedPlanet("all");
+            setActiveStoryId(matched.id);
+          } else {
+            setActiveStoryId(res.data[0].id);
+          }
         }
       })
       .catch(() => {});
@@ -212,6 +247,47 @@ export default function HomePage() {
       setChatError(locale === "VI" ? "Lỗi kết nối máy chủ" : "Server connection error");
     } finally {
       setChatLoading(false);
+    }
+  };
+
+  const submitTagFriend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !activeStory || !tagFriendId || tagLoading) return;
+    setTagLoading(true);
+    setTagFeedback(null);
+    try {
+      const res = await fetch("/api/stories/tags", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storyId: activeStory.id,
+          friendUserId: tagFriendId,
+          note: tagNote.trim(),
+        }),
+      }).then((r) => r.json());
+
+      if (res?.success) {
+        setTagNote("");
+        setTagFeedback({
+          ok: true,
+          text:
+            locale === "VI"
+              ? "Đã tag bạn bè vào bài viết này!"
+              : "Tagged your friend in this story!",
+        });
+      } else {
+        setTagFeedback({
+          ok: false,
+          text: res?.error || (locale === "VI" ? "Không thể tag bạn." : "Failed to tag friend."),
+        });
+      }
+    } catch {
+      setTagFeedback({
+        ok: false,
+        text: locale === "VI" ? "Lỗi kết nối máy chủ." : "Server error.",
+      });
+    } finally {
+      setTagLoading(false);
     }
   };
 
@@ -553,13 +629,31 @@ export default function HomePage() {
                         >
                           <Bookmark className="h-4 w-4" aria-hidden="true" />
                         </button>
-                        <Link
-                          href="/login"
-                          className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-cyan-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
-                        >
-                          <UserPlus className="h-3.5 w-3.5 text-cyan-500" aria-hidden="true" />
-                          <span>{locale === "VI" ? "Tag bạn" : "Tag"}</span>
-                        </Link>
+                        {user ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTagPanelOpen((prev) => !prev);
+                              setTagFeedback(null);
+                            }}
+                            className={`flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                              tagPanelOpen
+                                ? "border-cyan-500 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                                : "border-slate-300 text-slate-700 hover:border-cyan-500 dark:border-slate-700 dark:text-slate-200"
+                            }`}
+                          >
+                            <UserPlus className="h-3.5 w-3.5 text-cyan-500" aria-hidden="true" />
+                            <span>{locale === "VI" ? "Tag bạn" : "Tag"}</span>
+                          </button>
+                        ) : (
+                          <Link
+                            href="/login"
+                            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-cyan-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                          >
+                            <UserPlus className="h-3.5 w-3.5 text-cyan-500" aria-hidden="true" />
+                            <span>{locale === "VI" ? "Tag bạn" : "Tag"}</span>
+                          </Link>
+                        )}
                         <Link
                           href="/login"
                           className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-amber-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
@@ -569,6 +663,84 @@ export default function HomePage() {
                         </Link>
                       </div>
                     </div>
+
+                    {/* Inline Tag Friend Panel */}
+                    {user && tagPanelOpen && (
+                      <div className="mb-5 rounded-2xl border border-cyan-500/30 bg-cyan-500/5 p-4">
+                        <div className="mb-2.5 flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                            {locale === "VI"
+                              ? "Kéo bạn bè vào hóng tin này"
+                              : "Tag a friend into this story"}
+                          </span>
+                          <Link
+                            href="/friends"
+                            className="font-mono text-[11px] text-cyan-600 hover:underline dark:text-cyan-400"
+                          >
+                            {locale === "VI" ? "Quản lý bạn bè →" : "Manage friends →"}
+                          </Link>
+                        </div>
+
+                        {tagFriends.length === 0 ? (
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            {locale === "VI"
+                              ? "Bạn chưa có bạn bè nào. Hãy vào mục Bạn bè để kết nối qua QR hoặc @username trước nhé!"
+                              : "You have no friends yet. Visit Friends to connect via QR or @username first!"}
+                          </p>
+                        ) : (
+                          <form onSubmit={submitTagFriend} className="space-y-2.5">
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                              <select
+                                value={tagFriendId}
+                                onChange={(e) => setTagFriendId(e.target.value)}
+                                className="h-10 rounded-full border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-800 focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                              >
+                                {tagFriends.map((f) => (
+                                  <option key={f.userId} value={f.userId}>
+                                    {f.displayName} (@{f.username})
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                value={tagNote}
+                                onChange={(e) => setTagNote(e.target.value)}
+                                maxLength={280}
+                                placeholder={
+                                  locale === "VI"
+                                    ? "Lời nhắn kèm theo (không bắt buộc)..."
+                                    : "Optional note for your friend..."
+                                }
+                                className="h-10 flex-1 rounded-full border border-slate-300 bg-white px-4 text-xs focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <button
+                                type="submit"
+                                disabled={tagLoading || !tagFriendId}
+                                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-cyan-500 px-4 text-xs font-bold text-slate-950 hover:bg-cyan-400 disabled:opacity-40 cursor-pointer"
+                              >
+                                {tagLoading ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Send className="h-3.5 w-3.5" />
+                                )}
+                                <span>{locale === "VI" ? "Gửi tag" : "Send tag"}</span>
+                              </button>
+                            </div>
+                          </form>
+                        )}
+
+                        {tagFeedback && (
+                          <p
+                            className={`mt-2 text-xs font-medium ${
+                              tagFeedback.ok
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {tagFeedback.text}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Adaptive Tone Content — 3 Distinct Depths */}
                     {tone === "TLDR" && (
