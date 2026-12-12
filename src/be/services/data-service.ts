@@ -334,6 +334,18 @@ export async function toggleSourceActive(
   return fetchSources();
 }
 
+export async function deleteSource(id: string): Promise<RssSourceConfig[]> {
+  const db = getDb();
+  if (!db) {
+    const next = getLocalSources().filter((s) => s.id !== id);
+    saveLocalSources(next);
+    return next;
+  }
+
+  await db.delete(sources).where(eq(sources.id, id));
+  return fetchSources();
+}
+
 export async function saveSyncedSourcesStatus(
   updatedSources: RssSourceConfig[]
 ): Promise<void> {

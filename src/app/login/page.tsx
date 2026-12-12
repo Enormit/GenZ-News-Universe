@@ -160,11 +160,11 @@ export default function LoginPage() {
       <main className="relative z-10 mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 pt-10 sm:px-6 lg:grid-cols-12 lg:items-center lg:pt-14">
         {/* Left Feature Summary */}
         <section className="observatory-panel relative overflow-hidden rounded-[28px] p-8 sm:p-10 lg:col-span-6">
-          <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-amber-500/15 blur-3xl" />
+          <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-indigo-500/15 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-20 -left-16 h-64 w-64 rounded-full bg-cyan-500/15 blur-3xl" />
 
           <div className="relative z-10">
-            <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 via-orange-500 to-cyan-400 text-slate-950 shadow-lg shadow-amber-500/25">
+            <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-indigo-500 text-slate-950 shadow-lg shadow-cyan-500/25">
               <Orbit className="h-6 w-6 stroke-[2.3]" aria-hidden="true" />
             </div>
 
@@ -208,7 +208,7 @@ export default function LoginPage() {
                     key={item.title}
                     className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white/60 p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-600 dark:text-cyan-400">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div>
@@ -252,7 +252,7 @@ export default function LoginPage() {
                 className="h-12 w-full rounded-full border border-slate-300 bg-white px-5 text-center font-mono text-lg tracking-widest focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950"
               />
               {error && (
-                <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+                <p role="alert" className="text-xs font-medium text-violet-600 dark:text-violet-300">
                   {error}
                 </p>
               )}
@@ -385,7 +385,7 @@ export default function LoginPage() {
                 </div>
 
                 {error && (
-                  <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+                  <p role="alert" className="text-xs font-medium text-violet-600 dark:text-violet-300">
                     {error}
                   </p>
                 )}
@@ -393,7 +393,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition-all hover:brightness-110 disabled:opacity-50 cursor-pointer"
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition-all hover:brightness-110 disabled:opacity-50 cursor-pointer"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>{t.auth.submit}</span>
@@ -421,9 +421,9 @@ export default function LoginPage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => handleDemoLogin("admin")}
-                    className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:border-amber-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 cursor-pointer"
+                    className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 cursor-pointer"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                    <ShieldCheck className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
                     <span>{t.auth.demoAdmin}</span>
                   </button>
                 </div>

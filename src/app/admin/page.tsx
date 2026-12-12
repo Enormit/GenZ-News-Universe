@@ -15,6 +15,7 @@ import {
   Shield,
   Zap,
   Lock,
+  Trash2,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -123,6 +124,25 @@ export default function AdminPage() {
     }
   };
 
+  const deleteSourceHandler = async (id: string, name: string) => {
+    const confirmed = window.confirm(
+      locale === "VI"
+        ? `Bạn có chắc muốn xóa nguồn "${name}" không?`
+        : `Delete RSS source "${name}"?`
+    );
+    if (!confirmed) return;
+    setSyncMessage(null);
+    const res = await fetch(`/api/admin/sources?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }).then((r) => r.json());
+    if (res?.success && Array.isArray(res.data)) {
+      setSources(res.data);
+      setSyncMessage(
+        locale === "VI" ? `Đã xóa nguồn "${name}".` : `Deleted source "${name}".`
+      );
+    }
+  };
+
   const handleSync = async () => {
     setSyncing(true);
     setSyncMessage(null);
@@ -216,7 +236,7 @@ export default function AdminPage() {
       <main className="relative z-10 mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
         {!authLoading && user?.role !== "ADMIN" ? (
           <div className="observatory-panel mx-auto max-w-lg rounded-[28px] p-10 text-center">
-            <Lock className="mx-auto mb-3 h-8 w-8 text-amber-500" />
+            <Lock className="mx-auto mb-3 h-8 w-8 text-cyan-500" />
             <h1 className="font-display text-2xl font-bold">
               {locale === "VI" ? "Khu vực dành riêng cho Admin" : "Admin Access Required"}
             </h1>
@@ -229,7 +249,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={loginAsDemoAdmin}
-                className="h-11 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-6 text-sm font-bold text-slate-950 cursor-pointer"
+                className="h-11 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 px-6 text-sm font-bold text-slate-950 cursor-pointer"
               >
                 {locale === "VI" ? "Đăng nhập Demo Admin" : "Sign in as Demo Admin"}
               </button>
@@ -246,7 +266,7 @@ export default function AdminPage() {
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono text-[11px] font-bold uppercase text-amber-600 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-bold uppercase text-cyan-600 dark:text-cyan-300">
               <Shield className="h-3.5 w-3.5" />
               ADMIN RBAC
             </span>
@@ -262,7 +282,7 @@ export default function AdminPage() {
               onClick={handleReclassify}
               className="flex h-11 items-center gap-2 rounded-full border border-slate-300 bg-white/80 px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-60 dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/10 cursor-pointer"
             >
-              <Sparkles className={`h-4 w-4 text-amber-500 ${reclassifying ? "animate-pulse" : ""}`} />
+              <Sparkles className={`h-4 w-4 text-cyan-500 ${reclassifying ? "animate-pulse" : ""}`} />
               <span>
                 {reclassifying
                   ? locale === "VI"
@@ -278,7 +298,7 @@ export default function AdminPage() {
               type="button"
               disabled={syncing || reclassifying}
               onClick={handleSync}
-              className="flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-5 text-sm font-bold text-slate-950 hover:brightness-110 disabled:opacity-60 cursor-pointer"
+              className="flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 px-5 text-sm font-bold text-slate-950 hover:brightness-110 disabled:opacity-60 cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
               <span>
@@ -309,14 +329,14 @@ export default function AdminPage() {
               label: locale === "VI" ? "Trạng thái Gemini Key" : "Gemini Key Status",
               value: keyStatus?.configured ? "ACTIVE" : "NOT SET",
               sub: keyStatus?.source === "admin_encrypted" ? "AES-256 Encrypted" : keyStatus?.source === "env" ? "From .env.local" : "Chưa cấu hình",
-              accent: keyStatus?.configured ? "text-emerald-500" : "text-amber-500",
+              accent: keyStatus?.configured ? "text-emerald-500" : "text-indigo-500",
             },
             {
               icon: Newspaper,
               label: locale === "VI" ? "Tổng cụm tin hiện có" : "Total Story Clusters",
               value: String(keyStatus?.storiesCount ?? 3),
               sub: `${sources.filter((s) => s.active).length} nguồn RSS đang bật`,
-              accent: "text-amber-500",
+              accent: "text-sky-500",
             },
             {
               icon: Sparkles,
@@ -396,7 +416,7 @@ export default function AdminPage() {
             <div>
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <KeyRound className="h-5 w-5 text-amber-500" />
+                  <KeyRound className="h-5 w-5 text-cyan-500" />
                   <h2 className="font-display text-base font-bold">Gemini API Key</h2>
                 </div>
                 <button
@@ -414,7 +434,7 @@ export default function AdminPage() {
                 {keyStatus?.configured ? (
                   <span className="text-emerald-500">Active: {keyStatus.maskedKey}</span>
                 ) : (
-                  <span className="text-amber-500">Chưa có key (.env.local trống)</span>
+                  <span className="text-indigo-400">Chưa có key (.env.local trống)</span>
                 )}
               </div>
 
@@ -437,7 +457,7 @@ export default function AdminPage() {
               {keyMessage && (
                 <p
                   className={`mt-3 flex items-start gap-1.5 text-xs font-medium ${
-                    keyMessage.ok ? "text-emerald-500" : "text-red-500"
+                    keyMessage.ok ? "text-emerald-500" : "text-violet-500"
                   }`}
                 >
                   {keyMessage.ok ? (
@@ -493,7 +513,7 @@ export default function AdminPage() {
                   <th className="py-3 pr-4">Feed URL</th>
                   <th className="py-3 pr-4">Status</th>
                   <th className="py-3 pr-4">Synced</th>
-                  <th className="py-3 text-right">Active</th>
+                  <th className="py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -505,7 +525,7 @@ export default function AdminPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${
                           src.lastStatus === "ERROR"
-                            ? "bg-red-500/15 text-red-500"
+                            ? "bg-violet-500/15 text-violet-400"
                             : "bg-emerald-500/15 text-emerald-500"
                         }`}
                       >
@@ -514,17 +534,28 @@ export default function AdminPage() {
                     </td>
                     <td className="py-3 pr-4 font-mono text-xs">{src.articleCount}</td>
                     <td className="py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => toggleSource(src.id)}
-                        className={`rounded-full px-3 py-1 font-mono text-[11px] font-bold cursor-pointer ${
-                          src.active
-                            ? "bg-cyan-500/15 text-cyan-500"
-                            : "bg-slate-200 text-slate-500 dark:bg-slate-800"
-                        }`}
-                      >
-                        {src.active ? "ACTIVE" : "PAUSED"}
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleSource(src.id)}
+                          className={`rounded-full px-3 py-1 font-mono text-[11px] font-bold cursor-pointer ${
+                            src.active
+                              ? "bg-cyan-500/15 text-cyan-500"
+                              : "bg-slate-200 text-slate-500 dark:bg-slate-800"
+                          }`}
+                        >
+                          {src.active ? "ACTIVE" : "PAUSED"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteSourceHandler(src.id, src.name)}
+                          title={locale === "VI" ? "Xóa nguồn" : "Delete source"}
+                          aria-label={`Delete ${src.name}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-slate-400 hover:border-violet-500 hover:text-violet-400 dark:border-slate-700 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

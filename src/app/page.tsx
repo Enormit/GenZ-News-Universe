@@ -9,7 +9,6 @@ import {
   Sparkles,
   ExternalLink,
   Lock,
-  Radio,
   ArrowRight,
   CheckCircle2,
   Bookmark,
@@ -304,61 +303,41 @@ export default function HomePage() {
       <Navbar />
 
       <main className="relative z-10 mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
-        {/* SECTION 1: COMPACT TOP BAR (LATEST STORIES IMMEDIATELY VISIBLE ABOVE-THE-FOLD) */}
-        <section className="observatory-panel mb-5 rounded-[22px] px-5 py-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">
-                <Radio className="h-3 w-3" aria-hidden="true" />
-                LIVE
-              </span>
-              <h1 className="font-display text-lg font-bold tracking-tight text-slate-950 dark:text-white sm:text-xl">
-                {t.hero.title}
-              </h1>
+        {/* SECTION 1: COMPACT SEARCH & ORBIT BAR */}
+        <section className="observatory-panel mb-5 rounded-[22px] px-5 py-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Compact Search */}
+            <div className="relative min-w-[200px] flex-1">
+              <label htmlFor="obs-search" className="sr-only">
+                {t.hero.searchPlaceholder}
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-cyan-500"
+                aria-hidden="true"
+              />
+              <input
+                id="obs-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.hero.searchPlaceholder}
+                className="h-9 w-full rounded-full border border-slate-300 bg-white/95 pl-9 pr-4 text-xs text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none dark:border-slate-700/80 dark:bg-slate-950/85 dark:text-white"
+              />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Compact Search */}
-              <div className="relative flex-1 sm:w-64 sm:flex-initial">
-                <label htmlFor="obs-search" className="sr-only">
-                  {t.hero.searchPlaceholder}
-                </label>
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-cyan-500"
-                  aria-hidden="true"
-                />
-                <input
-                  id="obs-search"
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t.hero.searchPlaceholder}
-                  className="h-9 w-full rounded-full border border-slate-300 bg-white/95 pl-9 pr-4 text-xs text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none dark:border-slate-700/80 dark:bg-slate-950/85 dark:text-white"
-                />
-              </div>
-
-              <Link
-                href="/onboarding"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 text-xs font-bold text-slate-950 transition-all hover:brightness-110 cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.hero.ctaOnboard}</span>
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => setShowOrbitMap((v) => !v)}
-                aria-expanded={showOrbitMap}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  showOrbitMap
-                    ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
-                    : "border-slate-300 bg-white text-slate-700 hover:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-                }`}
-              >
-                <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{locale === "VI" ? "Bản đồ Quỹ đạo" : "Orbit Map"}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowOrbitMap((v) => !v)}
+              aria-expanded={showOrbitMap}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                showOrbitMap
+                  ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
+                  : "border-slate-300 bg-white text-slate-700 hover:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+              }`}
+            >
+              <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{locale === "VI" ? "Bản đồ Quỹ đạo" : "Orbit Map"}</span>
+            </button>
           </div>
 
           {showTelexHint && (
@@ -403,8 +382,8 @@ export default function HomePage() {
               onClick={() => selectTopic("for-you")}
               className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
                 selectedPlanet === "for-you"
-                  ? "border-amber-500 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm"
-                  : "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:border-amber-500 dark:text-amber-300"
+                  ? "border-cyan-500 bg-gradient-to-r from-cyan-500 to-indigo-500 text-slate-950 shadow-sm"
+                  : "border-cyan-500/40 bg-cyan-500/10 text-cyan-700 hover:border-cyan-500 dark:text-cyan-300"
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -437,7 +416,7 @@ export default function HomePage() {
                   active
                     ? "border-cyan-400 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
                     : isPreferred
-                    ? "border-amber-500/40 bg-amber-500/5 text-slate-800 hover:border-amber-400 dark:text-amber-100"
+                    ? "border-sky-500/40 bg-sky-500/10 text-slate-800 hover:border-sky-400 dark:text-sky-100"
                     : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300"
                 }`}
               >
@@ -447,7 +426,7 @@ export default function HomePage() {
                 />
                 <span>{locale === "VI" ? planet.nameVi : planet.nameEn}</span>
                 {isPreferred && (
-                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
+                  <Star className="h-3 w-3 fill-sky-400 text-sky-400" aria-hidden="true" />
                 )}
               </button>
             );
@@ -514,12 +493,12 @@ export default function HomePage() {
                               : story.planetSlug}
                           </span>
                           {isInterest && (
-                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-600 dark:text-amber-300">
+                            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-600 dark:text-sky-300">
                               {locale === "VI" ? "Hợp gu" : "For you"}
                             </span>
                           )}
                         </div>
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400">
                           <Flame className="h-3 w-3" aria-hidden="true" />
                           {story.heatScore}
                         </span>
@@ -562,7 +541,7 @@ export default function HomePage() {
                     <div className="absolute inset-0 bg-gradient-to-t from-[#03040A] via-[#03040A]/50 to-transparent" />
                     <div className="absolute bottom-4 left-6 right-6">
                       <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 font-mono text-[11px] font-bold text-slate-950">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500 px-2.5 py-0.5 font-mono text-[11px] font-bold text-slate-950">
                           <Flame className="h-3 w-3" aria-hidden="true" />
                           {activeStory.heatScore}
                         </span>
@@ -623,7 +602,7 @@ export default function HomePage() {
                           aria-label="Bookmark"
                           className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer ${
                             bookmarked[activeStory.id]
-                              ? "border-amber-500 bg-amber-500/15 text-amber-500"
+                              ? "border-cyan-500 bg-cyan-500/15 text-cyan-500"
                               : "border-slate-300 text-slate-600 hover:border-cyan-500 dark:border-slate-700 dark:text-slate-300"
                           }`}
                         >
@@ -656,9 +635,9 @@ export default function HomePage() {
                         )}
                         <Link
                           href="/login"
-                          className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-amber-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                          className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
                         >
-                          <Share2 className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                          <Share2 className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
                           <span>9:16</span>
                         </Link>
                       </div>
@@ -733,7 +712,7 @@ export default function HomePage() {
                             className={`mt-2 text-xs font-medium ${
                               tagFeedback.ok
                                 ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-rose-600 dark:text-rose-400"
+                                : "text-violet-600 dark:text-violet-300"
                             }`}
                           >
                             {tagFeedback.text}
@@ -766,8 +745,8 @@ export default function HomePage() {
 
                     {tone === "ELI5" && (
                       <div className="space-y-3">
-                        <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4 text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
-                          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                        <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4 text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
+                          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                             <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>{locale === "VI" ? "Giải thích dễ hiểu" : "Plain Explanation"}</span>
                           </p>
@@ -819,7 +798,7 @@ export default function HomePage() {
                           )?.length ?? 0) > 0 && (
                             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/60">
                               <p className="mb-2.5 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                                <Scale className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                                <Scale className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
                                 <span>
                                   {locale === "VI" ? "Góc nhìn đa chiều" : "Multiple Perspectives"}
                                 </span>
@@ -844,8 +823,8 @@ export default function HomePage() {
                           {(locale === "VI"
                             ? activeStory.deepDiveVi?.outlook
                             : activeStory.deepDiveEn?.outlook) && (
-                            <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                              <p className="mb-1 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                            <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                              <p className="mb-1 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                                 <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>
                                   {locale === "VI" ? "Dự báo xu hướng" : "Upcoming Outlook"}
@@ -914,9 +893,9 @@ export default function HomePage() {
                                 <span
                                   className={`rounded-full px-2.5 py-0.5 font-semibold ${
                                     chatQuota.remainingToday === 0
-                                      ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                      ? "bg-violet-500/15 text-violet-600 dark:text-violet-300"
                                       : chatQuota.remainingToday <= 2
-                                      ? "bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                                      ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
                                       : "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
                                   }`}
                                 >
@@ -985,7 +964,7 @@ export default function HomePage() {
                             </div>
                           )}
                           {chatError && (
-                            <p className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-400">
+                            <p className="mt-2 text-xs font-medium text-violet-600 dark:text-violet-300">
                               {chatError}
                             </p>
                           )}
@@ -1034,7 +1013,7 @@ export default function HomePage() {
                 setQuery("");
                 setSelectedPlanet("all");
               }}
-              className="mt-4 rounded-full bg-amber-500 px-5 py-2 text-sm font-bold text-slate-950 cursor-pointer"
+              className="mt-4 rounded-full bg-cyan-500 px-5 py-2 text-sm font-bold text-slate-950 cursor-pointer"
             >
               {locale === "VI" ? "Đặt lại bộ lọc" : "Reset filters"}
             </button>

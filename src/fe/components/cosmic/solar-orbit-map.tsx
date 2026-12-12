@@ -31,7 +31,7 @@ export function SolarOrbitMap({ selectedPlanet, onSelectPlanet }: SolarOrbitMapP
       aria-label="Interactive Solar Planet Selector"
     >
       {/* Ambient Cosmic Glow */}
-      <div className="pointer-events-none absolute h-56 w-56 rounded-full bg-amber-500/10 blur-3xl dark:bg-amber-400/15" />
+      <div className="pointer-events-none absolute h-56 w-56 rounded-full bg-indigo-500/10 blur-3xl dark:bg-indigo-400/15" />
       <div className="pointer-events-none absolute h-72 w-72 rounded-full bg-cyan-500/10 blur-3xl" />
 
       {/* Concentric Orbit Rings */}
@@ -54,8 +54,8 @@ export function SolarOrbitMap({ selectedPlanet, onSelectPlanet }: SolarOrbitMapP
         aria-pressed={selectedPlanet === "all"}
         className={`group relative z-20 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 transition-all duration-200 cursor-pointer ${
           selectedPlanet === "all"
-            ? "border-amber-300 bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 text-white shadow-[0_0_40px_rgba(245,158,11,0.55)] scale-105"
-            : "border-amber-500/40 bg-slate-900/90 text-amber-300 hover:scale-105 hover:border-amber-400"
+            ? "border-cyan-300 bg-gradient-to-br from-sky-400 via-cyan-500 to-indigo-600 text-white shadow-[0_0_40px_rgba(34,211,238,0.45)] scale-105"
+            : "border-cyan-500/40 bg-slate-900/90 text-cyan-300 hover:scale-105 hover:border-cyan-400"
         }`}
       >
         <Orbit className="h-6 w-6" aria-hidden="true" />

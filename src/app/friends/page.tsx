@@ -345,10 +345,10 @@ export default function FriendsPage() {
             </div>
 
             {connectTarget && (
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/40 bg-cyan-500/10 p-4">
                 <div className="flex items-center gap-3">
-                  <QrCode className="h-5 w-5 text-amber-500" />
-                  <p className="text-sm font-medium text-slate-900 dark:text-amber-100">
+                  <QrCode className="h-5 w-5 text-cyan-500" />
+                  <p className="text-sm font-medium text-slate-900 dark:text-cyan-100">
                     {locale === "VI"
                       ? `Bạn vừa mở link kết bạn QR của ${connectTarget}.`
                       : `You opened a QR friend invite for ${connectTarget}.`}
@@ -359,7 +359,7 @@ export default function FriendsPage() {
                     type="button"
                     disabled={actionBusy === connectTarget}
                     onClick={() => sendFriendRequest({ identifier: connectTarget })}
-                    className="flex h-9 items-center gap-1.5 rounded-full bg-amber-500 px-4 text-xs font-bold text-slate-950 hover:bg-amber-400 cursor-pointer"
+                    className="flex h-9 items-center gap-1.5 rounded-full bg-cyan-500 px-4 text-xs font-bold text-slate-950 hover:bg-cyan-400 cursor-pointer"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     <span>{locale === "VI" ? "Gửi lời mời kết bạn" : "Send Friend Request"}</span>
@@ -381,7 +381,7 @@ export default function FriendsPage() {
                 className={`mb-6 rounded-2xl border px-4 py-3 text-sm font-medium ${
                   feedback.ok
                     ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                    : "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300"
                 }`}
               >
                 {feedback.text}
@@ -392,7 +392,7 @@ export default function FriendsPage() {
               {/* Left 4 Cols: Personal QR Card + Quick Add by ID */}
               <div className="space-y-6 lg:col-span-4">
                 <section className="observatory-panel flex flex-col items-center rounded-[28px] p-6 text-center">
-                  <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-xs font-semibold text-cyan-700 dark:text-cyan-300">
                     <QrCode className="h-3.5 w-3.5" />
                     <span>{user.publicId}</span>
                   </div>
@@ -418,7 +418,7 @@ export default function FriendsPage() {
                     <button
                       type="button"
                       onClick={() => copyText(`@${user.username} (${user.publicId})`, "id")}
-                      className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-xs font-bold text-slate-950 hover:brightness-110 cursor-pointer"
+                      className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 text-xs font-bold text-slate-950 hover:brightness-110 cursor-pointer"
                     >
                       {copiedMode === "id" ? (
                         <Check className="h-4 w-4" />
@@ -536,7 +536,7 @@ export default function FriendsPage() {
                                 {locale === "VI" ? "Bạn bè" : "Friends"}
                               </span>
                             ) : item.relation === "PENDING_SENT" ? (
-                              <span className="rounded-full bg-amber-500/15 px-3 py-1 font-mono text-xs font-semibold text-amber-600 dark:text-amber-300">
+                              <span className="rounded-full bg-sky-500/15 px-3 py-1 font-mono text-xs font-semibold text-sky-600 dark:text-sky-300">
                                 {locale === "VI" ? "Đã gửi lời mời" : "Request sent"}
                               </span>
                             ) : item.relation === "PENDING_RECEIVED" && item.friendshipId ? (
@@ -571,7 +571,7 @@ export default function FriendsPage() {
                 {incomingRequests.length > 0 && (
                   <section className="observatory-panel rounded-[24px] p-6">
                     <h2 className="mb-4 flex items-center gap-2 font-display text-base font-bold">
-                      <UserPlus className="h-4 w-4 text-amber-500" />
+                      <UserPlus className="h-4 w-4 text-cyan-500" />
                       <span>
                         {locale === "VI"
                           ? `Lời mời kết bạn (${incomingRequests.length})`
@@ -607,7 +607,7 @@ export default function FriendsPage() {
                               disabled={actionBusy === req.friendshipId}
                               onClick={() => respondRequest(req.friendshipId, "REJECT")}
                               aria-label="Decline"
-                              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 text-slate-500 hover:border-red-500 hover:text-red-500 dark:border-slate-700 cursor-pointer"
+                              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 text-slate-500 hover:border-violet-500 hover:text-violet-500 dark:border-slate-700 cursor-pointer"
                             >
                               <X className="h-4 w-4" />
                             </button>
@@ -647,7 +647,7 @@ export default function FriendsPage() {
                             type="button"
                             disabled={actionBusy === req.friendshipId}
                             onClick={() => removeFriendship(req.friendshipId)}
-                            className="rounded-full border border-slate-300 px-3 py-1 text-xs font-medium text-slate-600 hover:border-rose-500 hover:text-rose-500 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                            className="rounded-full border border-slate-300 px-3 py-1 text-xs font-medium text-slate-600 hover:border-violet-500 hover:text-violet-500 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
                           >
                             {locale === "VI" ? "Thu hồi" : "Cancel"}
                           </button>
@@ -699,7 +699,7 @@ export default function FriendsPage() {
                             </span>
                           </div>
                           <p className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-900 dark:text-white">
-                            <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                            <Flame className="h-3.5 w-3.5 shrink-0 text-cyan-500" />
                             <span>{locale === "VI" ? item.storyTitle : item.storyTitleEn}</span>
                           </p>
                           {item.note && (
@@ -737,7 +737,7 @@ export default function FriendsPage() {
                           className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white/60 p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
                         >
                           <div className="flex min-w-0 items-center gap-3">
-                            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 to-cyan-500 font-display text-sm font-bold text-slate-950">
+                            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 to-cyan-400 font-display text-sm font-bold text-slate-950">
                               {f.displayName.slice(0, 1)}
                               {f.online && (
                                 <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-slate-950 bg-emerald-400" />
@@ -758,7 +758,7 @@ export default function FriendsPage() {
                             onClick={() => removeFriendship(f.friendshipId)}
                             title={locale === "VI" ? "Hủy kết bạn" : "Unfriend"}
                             aria-label="Unfriend"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-400 hover:border-rose-500 hover:text-rose-500 dark:border-slate-700 cursor-pointer"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-400 hover:border-violet-500 hover:text-violet-500 dark:border-slate-700 cursor-pointer"
                           >
                             <UserMinus className="h-3.5 w-3.5" />
                           </button>

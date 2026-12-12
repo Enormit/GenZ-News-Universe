@@ -8,7 +8,7 @@
   --text-primary: #090d16;
   --text-secondary: #475569;
   --border-subtle: rgba(15, 23, 42, 0.1);
-  --accent-star: #d97706;
+  --accent-star: #0284c7;
   --accent-cyan: #0891b2;
 }
 
@@ -18,7 +18,7 @@
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --border-subtle: rgba(148, 163, 184, 0.14);
-  --accent-star: #f59e0b;
+  --accent-star: #38bdf8;
   --accent-cyan: #22d3ee;
 }
 
@@ -46,7 +46,7 @@
 .dark .cosmic-bg {
   background-color: #03040a;
   background-image:
-    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
+    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(99, 102, 241, 0.14), transparent 60%),
     radial-gradient(ellipse 55% 40% at 88% 18%, rgba(34, 211, 238, 0.1), transparent 58%),
     radial-gradient(ellipse 50% 40% at 10% 85%, rgba(99, 102, 241, 0.12), transparent 60%);
 }
@@ -54,7 +54,7 @@
 .cosmic-bg {
   background-color: #f6f7fb;
   background-image:
-    radial-gradient(ellipse 70% 40% at 50% -10%, rgba(245, 158, 11, 0.08), transparent 60%),
+    radial-gradient(ellipse 70% 40% at 50% -10%, rgba(56, 189, 248, 0.09), transparent 60%),
     radial-gradient(ellipse 50% 40% at 90% 20%, rgba(8, 145, 178, 0.06), transparent 60%);
 }
 

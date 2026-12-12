@@ -106,7 +106,7 @@ export default function OnboardingPage() {
         {/* Progress Stepper */}
         <div className="mb-8">
           <div className="mb-3 flex items-center justify-between font-mono text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+            <span className="inline-flex items-center gap-1.5 text-cyan-600 dark:text-cyan-400">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {locale === "VI" ? "CÁ NHÂN HÓA" : "PERSONALIZATION"}
             </span>
@@ -117,7 +117,7 @@ export default function OnboardingPage() {
               <div
                 key={s}
                 className={`h-2 rounded-full transition-colors duration-300 ${
-                  s <= step ? "bg-gradient-to-r from-amber-500 to-cyan-400" : "bg-slate-200 dark:bg-slate-800"
+                  s <= step ? "bg-gradient-to-r from-indigo-500 to-cyan-400" : "bg-slate-200 dark:bg-slate-800"
                 }`}
               />
             ))}
@@ -355,7 +355,7 @@ export default function OnboardingPage() {
                   type="button"
                   disabled={saving}
                   onClick={handleSwipe}
-                  className="flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 transition-colors hover:border-red-500 hover:text-red-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                  className="flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 transition-colors hover:border-indigo-500 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
                 >
                   <ThumbsDown className="h-4 w-4" aria-hidden="true" />
                   <span>{locale === "VI" ? "Bỏ qua" : "Skip"}</span>

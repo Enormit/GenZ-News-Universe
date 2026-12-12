@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   Laptop,
   Lock,
+  Sparkles,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
@@ -214,13 +215,13 @@ export default function SettingsPage() {
 
         {!loading && !user ? (
           <div className="observatory-panel rounded-[28px] p-10 text-center">
-            <Lock className="mx-auto mb-3 h-8 w-8 text-amber-500" />
+            <Lock className="mx-auto mb-3 h-8 w-8 text-cyan-500" />
             <h2 className="font-display text-xl font-bold">
               {locale === "VI" ? "Vui lòng đăng nhập để quản lý tài khoản" : "Sign in to manage settings"}
             </h2>
             <Link
               href="/login"
-              className="mt-5 inline-flex h-11 items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-6 text-sm font-bold text-slate-950"
+              className="mt-5 inline-flex h-11 items-center rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 px-6 text-sm font-bold text-slate-950"
             >
               {locale === "VI" ? "Đi tới trang Đăng nhập" : "Go to Sign in"}
             </Link>
@@ -243,7 +244,7 @@ export default function SettingsPage() {
                       }}
                       className={`flex w-full items-center gap-2.5 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
                         active
-                          ? "bg-slate-950 text-white dark:bg-amber-400 dark:text-slate-950"
+                          ? "bg-slate-950 text-white dark:bg-cyan-400 dark:text-slate-950"
                           : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5"
                       }`}
                     >
@@ -262,7 +263,7 @@ export default function SettingsPage() {
                   className={`mb-5 flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-semibold ${
                     statusMsg.ok
                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
-                      : "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300"
+                      : "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-300"
                   }`}
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -341,10 +342,30 @@ export default function SettingsPage() {
 
                   <button
                     type="submit"
-                    className="h-11 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-6 text-sm font-bold text-slate-950 hover:brightness-110 cursor-pointer"
+                    className="h-11 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 px-6 text-sm font-bold text-slate-950 hover:brightness-110 cursor-pointer"
                   >
                     {locale === "VI" ? "Lưu thay đổi" : "Save changes"}
                   </button>
+
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-cyan-500/25 bg-cyan-500/5 p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                        {locale === "VI" ? "Chủ đề quan tâm" : "Preferred Topics"}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {locale === "VI"
+                          ? "Chọn lại các chủ đề yêu thích và phong cách đọc tin AI cho mục Dành cho bạn."
+                          : "Update your favorite topics and AI reading style for For You."}
+                      </p>
+                    </div>
+                    <Link
+                      href="/onboarding"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-cyan-500/40 bg-cyan-500/15 px-4 text-xs font-bold text-cyan-700 hover:bg-cyan-500/25 dark:text-cyan-300 cursor-pointer"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{locale === "VI" ? "Tùy chỉnh chủ đề" : "Customize Topics"}</span>
+                    </Link>
+                  </div>
                 </form>
               )}
 
@@ -358,13 +379,13 @@ export default function SettingsPage() {
                   <div
                     className={`flex items-start gap-3 rounded-2xl border p-4 ${
                       passwordExpired90d
-                        ? "border-red-500/40 bg-red-500/10"
-                        : "border-amber-500/30 bg-amber-500/10"
+                        ? "border-violet-500/40 bg-violet-500/10"
+                        : "border-sky-500/30 bg-sky-500/10"
                     }`}
                   >
                     <AlertTriangle
                       className={`mt-0.5 h-5 w-5 shrink-0 ${
-                        passwordExpired90d ? "text-red-500" : "text-amber-500"
+                        passwordExpired90d ? "text-violet-500" : "text-sky-500"
                       }`}
                     />
                     <div className="text-sm">
@@ -411,7 +432,7 @@ export default function SettingsPage() {
                         <button
                           type="button"
                           onClick={disable2fa}
-                          className="h-10 rounded-full border border-red-500/40 bg-red-500/10 px-5 text-xs font-bold text-red-500 cursor-pointer"
+                          className="h-10 rounded-full border border-violet-500/40 bg-violet-500/10 px-5 text-xs font-bold text-violet-500 cursor-pointer"
                         >
                           {locale === "VI" ? "Tắt 2FA" : "Disable 2FA"}
                         </button>
@@ -456,7 +477,7 @@ export default function SettingsPage() {
                             />
                             <button
                               type="submit"
-                              className="h-10 rounded-full bg-amber-500 px-4 text-xs font-bold text-slate-950 cursor-pointer"
+                              className="h-10 rounded-full bg-cyan-500 px-4 text-xs font-bold text-slate-950 cursor-pointer"
                             >
                               {locale === "VI" ? "Kích hoạt" : "Verify"}
                             </button>
@@ -533,7 +554,7 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         onClick={logoutOtherDevices}
-                        className="flex h-10 items-center gap-1.5 rounded-full border border-red-500/40 bg-red-500/10 px-4 text-xs font-bold text-red-500 hover:bg-red-500/20 cursor-pointer"
+                        className="flex h-10 items-center gap-1.5 rounded-full border border-violet-500/40 bg-violet-500/10 px-4 text-xs font-bold text-violet-500 hover:bg-violet-500/20 cursor-pointer"
                       >
                         <LogOut className="h-3.5 w-3.5" />
                         <span>
@@ -575,7 +596,7 @@ export default function SettingsPage() {
                           <button
                             type="button"
                             onClick={() => revokeDevice(d.id)}
-                            className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-red-500 hover:text-red-500 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                            className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-violet-500 hover:text-violet-500 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
                           >
                             {locale === "VI" ? "Đăng xuất" : "Revoke"}
                           </button>
@@ -603,7 +624,7 @@ export default function SettingsPage() {
                         onClick={() => updateReengageDays(d)}
                         className={`rounded-full px-4 py-1.5 font-mono text-xs font-bold cursor-pointer ${
                           reengageDays === d
-                            ? "bg-amber-500 text-slate-950"
+                            ? "bg-cyan-500 text-slate-950"
                             : "border border-slate-300 dark:border-slate-700"
                         }`}
                       >

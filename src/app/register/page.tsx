@@ -150,7 +150,7 @@ export default function RegisterPage() {
                       lvl <= strength
                         ? strength >= 3
                           ? "bg-emerald-500"
-                          : "bg-amber-500"
+                          : "bg-sky-500"
                         : "bg-slate-200 dark:bg-slate-800"
                     }`}
                   />
@@ -159,7 +159,7 @@ export default function RegisterPage() {
             </div>
 
             {error && (
-              <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+              <p role="alert" className="text-xs font-medium text-violet-600 dark:text-violet-300">
                 {error}
               </p>
             )}
@@ -167,7 +167,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 disabled:opacity-50 cursor-pointer"
+              className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 hover:brightness-110 disabled:opacity-50 cursor-pointer"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>{locale === "VI" ? "Đăng ký" : "Create account"}</span>

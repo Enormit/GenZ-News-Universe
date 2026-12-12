@@ -80,11 +80,11 @@ export function Navbar() {
             className="flex min-h-[40px] items-center gap-2.5 pl-1 cursor-pointer"
             aria-label="GenZ News Universe Home"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 via-orange-500 to-cyan-400 text-slate-950 shadow-md shadow-amber-500/30">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-indigo-500 text-slate-950 shadow-md shadow-cyan-500/30">
               <Orbit className="h-4 w-4 stroke-[2.4]" aria-hidden="true" />
             </span>
             <span className="font-display text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-base">
-              GenZ <span className="text-amber-500 dark:text-amber-400">Universe</span>
+              GenZ <span className="text-sky-600 dark:text-cyan-400">Universe</span>
             </span>
           </Link>
 
@@ -102,7 +102,7 @@ export function Navbar() {
                   href={item.href}
                   className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? "bg-slate-900 text-white shadow-sm dark:bg-amber-400 dark:text-slate-950"
+                      ? "bg-slate-900 text-white shadow-sm dark:bg-cyan-400 dark:text-slate-950"
                       : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                   }`}
                 >
@@ -126,10 +126,10 @@ export function Navbar() {
             </button>
 
             <div
-              className="hidden items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-amber-700 dark:text-amber-300 xl:flex"
+              className="hidden items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-cyan-700 dark:text-cyan-300 xl:flex"
               title="Light-Streak"
             >
-              <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              <Flame className="h-3.5 w-3.5 text-cyan-500" aria-hidden="true" />
               <span>{user ? `${user.streakCount}d` : "5d"}</span>
             </div>
 
@@ -137,10 +137,10 @@ export function Navbar() {
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle dark or light theme"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:border-amber-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:border-cyan-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
             >
               {theme === "dark" ? (
-                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <Sun className="h-4 w-4 text-cyan-400" aria-hidden="true" />
               ) : (
                 <Moon className="h-4 w-4 text-slate-700" aria-hidden="true" />
               )}
@@ -169,7 +169,7 @@ export function Navbar() {
                       className="h-6 w-6 rounded-full object-cover"
                     />
                   ) : (
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 to-cyan-500 font-display text-[11px] font-bold text-slate-950">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-tr from-sky-500 to-cyan-400 font-display text-[11px] font-bold text-slate-950">
                       {user.displayName.slice(0, 1).toUpperCase()}
                     </span>
                   )}
@@ -182,7 +182,7 @@ export function Navbar() {
                   onClick={handleLogout}
                   aria-label={locale === "VI" ? "Đăng xuất" : "Sign out"}
                   title={locale === "VI" ? "Đăng xuất" : "Sign out"}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:border-red-500 hover:text-red-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:border-violet-500 hover:text-violet-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -190,7 +190,7 @@ export function Navbar() {
             ) : (
               <Link
                 href="/login"
-                className="flex h-9 items-center gap-1.5 rounded-full bg-slate-950 px-4 text-xs font-bold text-white transition-all hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-amber-300 cursor-pointer"
+                className="flex h-9 items-center gap-1.5 rounded-full bg-slate-950 px-4 text-xs font-bold text-white transition-all hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-cyan-300 cursor-pointer"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">{t.nav.login}</span>
