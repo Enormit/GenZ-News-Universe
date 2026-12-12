@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Search,
   Flame,
   Sparkles,
   ExternalLink,
@@ -14,7 +13,6 @@ import {
   Bookmark,
   UserPlus,
   Share2,
-  Zap,
   Compass,
   Send,
   Loader2,
@@ -22,16 +20,15 @@ import {
   Scale,
   TrendingUp,
   Layers,
-  Orbit,
   Star,
+  SlidersHorizontal,
+  ChevronDown,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
-import { SolarOrbitMap } from "@/fe/components/cosmic/solar-orbit-map";
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useAuth } from "@/fe/components/providers/auth-provider";
 import { MOCK_STORIES, PLANETS, StoryPreview } from "@/shared/mock-data";
-import { normalizeTelexQuery } from "@/shared/search-normalizer";
 
 type ReadingTone = "TLDR" | "ELI5" | "DEEP";
 
@@ -41,8 +38,7 @@ export default function HomePage() {
   const [stories, setStories] = useState<StoryPreview[]>(MOCK_STORIES);
   const [selectedPlanet, setSelectedPlanet] = useState<string>("all");
   const [manualFilter, setManualFilter] = useState(false);
-  const [showOrbitMap, setShowOrbitMap] = useState(false);
-  const [query, setQuery] = useState("");
+  const [showCustomTopics, setShowCustomTopics] = useState(false);
   const [activeStoryId, setActiveStoryId] = useState<string>(MOCK_STORIES[0].id);
   const [tone, setTone] = useState<ReadingTone>("TLDR");
   const [bookmarked, setBookmarked] = useState<Record<string, boolean>>({});
@@ -166,17 +162,12 @@ export default function HomePage() {
   };
 
   const filteredStories = useMemo(() => {
-    const { rawUnaccent, telexNormalized } = normalizeTelexQuery(query);
-    const base = stories.filter((story) => {
-      const planetOk =
+    const base = stories.filter(
+      (story) =>
         selectedPlanet === "all" ||
         selectedPlanet === "for-you" ||
-        story.planetSlug === selectedPlanet;
-      if (!planetOk) return false;
-      if (!rawUnaccent) return true;
-      const haystack = `${story.titleUnaccent} ${story.titleEn.toLowerCase()} ${story.tldrVi.join(" ").toLowerCase()}`;
-      return haystack.includes(rawUnaccent) || haystack.includes(telexNormalized);
-    });
+        story.planetSlug === selectedPlanet
+    );
 
     if (selectedPlanet === "for-you" && preferredSet.size > 0) {
       const matched = base.filter((s) => preferredSet.has(s.planetSlug));
@@ -184,7 +175,7 @@ export default function HomePage() {
     }
 
     return base;
-  }, [stories, selectedPlanet, query, preferredSet]);
+  }, [stories, selectedPlanet, preferredSet]);
 
   const askStoryAi = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -294,143 +285,111 @@ export default function HomePage() {
     filteredStories.find((s) => s.id === activeStoryId) || filteredStories[0] || null;
 
   const activePlanetObj = PLANETS.find((p) => p.slug === selectedPlanet);
-  const { telexNormalized, rawUnaccent } = normalizeTelexQuery(query);
-  const showTelexHint = query.trim().length > 1 && telexNormalized !== rawUnaccent;
 
   return (
     <div className="relative min-h-screen pb-24">
       <StarfieldCanvas />
       <Navbar />
 
-      <main className="relative z-10 mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
-        {/* SECTION 1: COMPACT SEARCH & ORBIT BAR */}
-        <section className="observatory-panel mb-5 rounded-[22px] px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Compact Search */}
-            <div className="relative min-w-[200px] flex-1">
-              <label htmlFor="obs-search" className="sr-only">
-                {t.hero.searchPlaceholder}
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-cyan-500"
-                aria-hidden="true"
-              />
-              <input
-                id="obs-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t.hero.searchPlaceholder}
-                className="h-9 w-full rounded-full border border-slate-300 bg-white/95 pl-9 pr-4 text-xs text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none dark:border-slate-700/80 dark:bg-slate-950/85 dark:text-white"
-              />
-            </div>
+      <main className="relative z-10 mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+        {/* TOPIC FILTER BAR: MỚI NHẤT / DÀNH CHO BẠN / TÙY CHỈNH */}
+        <section aria-label="Topics Filter" className="mb-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                selectTopic("all");
+                setShowCustomTopics(false);
+              }}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
+                selectedPlanet === "all"
+                  ? "border-cyan-400 bg-cyan-500 text-slate-950 shadow-sm"
+                  : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-200"
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{locale === "VI" ? "Mới nhất" : "Latest"}</span>
+            </button>
+
+            {user && planetSlugs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  selectTopic("for-you");
+                  setShowCustomTopics(false);
+                }}
+                className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
+                  selectedPlanet === "for-you"
+                    ? "border-cyan-500 bg-gradient-to-r from-cyan-500 to-indigo-500 text-slate-950 shadow-sm"
+                    : "border-cyan-500/40 bg-cyan-500/10 text-cyan-700 hover:border-cyan-500 dark:text-cyan-300"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{locale === "VI" ? "Dành cho bạn" : "For You"}</span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={() => setShowOrbitMap((v) => !v)}
-              aria-expanded={showOrbitMap}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-                showOrbitMap
-                  ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
-                  : "border-slate-300 bg-white text-slate-700 hover:border-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+              aria-expanded={showCustomTopics}
+              onClick={() => setShowCustomTopics((prev) => !prev)}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
+                activePlanetObj || showCustomTopics
+                  ? "border-cyan-400 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                  : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-200"
               }`}
             >
-              <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{locale === "VI" ? "Bản đồ Quỹ đạo" : "Orbit Map"}</span>
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {activePlanetObj
+                  ? `${locale === "VI" ? "Tùy chỉnh" : "Topics"} · ${
+                      locale === "VI" ? activePlanetObj.nameVi : activePlanetObj.nameEn
+                    }`
+                  : locale === "VI"
+                  ? "Tùy chỉnh"
+                  : "Topics"}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${showCustomTopics ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
             </button>
           </div>
 
-          {showTelexHint && (
-            <p className="mt-2 flex items-center gap-1.5 font-mono text-xs text-cyan-700 dark:text-cyan-400">
-              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                Telex: <strong>{telexNormalized}</strong>
-              </span>
-            </p>
+          {showCustomTopics && (
+            <div className="observatory-panel mt-2.5 flex flex-wrap gap-2 rounded-2xl p-3">
+              {orderedPlanets.map((planet) => {
+                const active = selectedPlanet === planet.slug;
+                const isPreferred = preferredSet.has(planet.slug);
+                return (
+                  <button
+                    key={planet.slug}
+                    type="button"
+                    onClick={() => {
+                      selectTopic(planet.slug);
+                      setShowCustomTopics(false);
+                    }}
+                    className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-all cursor-pointer ${
+                      active
+                        ? "border-cyan-400 bg-cyan-500 text-slate-950 shadow-sm"
+                        : isPreferred
+                        ? "border-sky-500/40 bg-sky-500/10 text-slate-800 hover:border-sky-400 dark:text-sky-100"
+                        : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300"
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: planet.colorHex }}
+                    />
+                    <span>{locale === "VI" ? planet.nameVi : planet.nameEn}</span>
+                    {isPreferred && !active && (
+                      <Star className="h-3 w-3 fill-sky-400 text-sky-400" aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           )}
-
-          {/* Collapsible Solar Orbit Map */}
-          <AnimatePresence>
-            {showOrbitMap && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden border-t border-slate-200/80 pt-5 mt-4 dark:border-slate-800"
-              >
-                <div className="flex flex-col items-center">
-                  <SolarOrbitMap
-                    selectedPlanet={selectedPlanet === "for-you" ? "all" : selectedPlanet}
-                    onSelectPlanet={(slug) => selectTopic(slug)}
-                  />
-                  {activePlanetObj && (
-                    <p className="mt-1 font-mono text-xs font-medium text-cyan-600 dark:text-cyan-400">
-                      {locale === "VI" ? activePlanetObj.nameVi : activePlanetObj.nameEn}
-                    </p>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </section>
-
-        {/* SMART TOPIC FILTER BAR (USER INTERESTS FIRST + FOR YOU TAB) */}
-        <section aria-label="Topics Filter" className="mb-5 flex items-center gap-2 overflow-x-auto pb-2">
-          {user && planetSlugs.length > 0 && (
-            <button
-              type="button"
-              onClick={() => selectTopic("for-you")}
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
-                selectedPlanet === "for-you"
-                  ? "border-cyan-500 bg-gradient-to-r from-cyan-500 to-indigo-500 text-slate-950 shadow-sm"
-                  : "border-cyan-500/40 bg-cyan-500/10 text-cyan-700 hover:border-cyan-500 dark:text-cyan-300"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{locale === "VI" ? "Dành cho bạn" : "For You"}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => selectTopic("all")}
-            className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
-              selectedPlanet === "all"
-                ? "border-cyan-400 bg-cyan-500 text-slate-950 shadow-sm"
-                : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-200"
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{locale === "VI" ? "Mới nhất" : "Latest"}</span>
-          </button>
-
-          {orderedPlanets.map((planet) => {
-            const active = selectedPlanet === planet.slug;
-            const isPreferred = preferredSet.has(planet.slug);
-            return (
-              <button
-                key={planet.slug}
-                type="button"
-                onClick={() => selectTopic(planet.slug)}
-                className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-all cursor-pointer ${
-                  active
-                    ? "border-cyan-400 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
-                    : isPreferred
-                    ? "border-sky-500/40 bg-sky-500/10 text-slate-800 hover:border-sky-400 dark:text-sky-100"
-                    : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300"
-                }`}
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: planet.colorHex }}
-                />
-                <span>{locale === "VI" ? planet.nameVi : planet.nameEn}</span>
-                {isPreferred && (
-                  <Star className="h-3 w-3 fill-sky-400 text-sky-400" aria-hidden="true" />
-                )}
-              </button>
-            );
-          })}
         </section>
 
         {/* SECTION 2: SPLIT OBSERVATORY (LEFT FEED LIST + RIGHT 360° INSPECTOR) */}
@@ -1010,8 +969,8 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => {
-                setQuery("");
                 setSelectedPlanet("all");
+                setShowCustomTopics(false);
               }}
               className="mt-4 rounded-full bg-cyan-500 px-5 py-2 text-sm font-bold text-slate-950 cursor-pointer"
             >
