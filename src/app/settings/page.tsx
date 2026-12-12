@@ -14,13 +14,15 @@ import {
   Laptop,
   Lock,
   Sparkles,
+  Check,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useAuth } from "@/fe/components/providers/auth-provider";
+import { PLANETS } from "@/shared/mock-data";
 
-type TabId = "profile" | "security" | "devices" | "notifications";
+type TabId = "profile" | "topics" | "security" | "devices" | "notifications";
 
 interface DeviceSession {
   id: string;
@@ -35,6 +37,7 @@ export default function SettingsPage() {
   const { locale, setLocale } = useLocale();
   const {
     user,
+    planetSlugs,
     twoFaEnabled,
     passwordAgeDays,
     passwordExpired90d,
@@ -47,6 +50,9 @@ export default function SettingsPage() {
   const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
   const [reengageDays, setReengageDays] = useState(3);
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [preferredTone, setPreferredTone] = useState<"TLDR" | "ELI5" | "DEEP">("TLDR");
+  const [savingTopics, setSavingTopics] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // 2FA Setup state
@@ -68,8 +74,10 @@ export default function SettingsPage() {
       setUsername(user.username);
       setBio(user.bio || "");
       setReengageDays(user.emailReengageDays || 3);
+      setPreferredTone(user.preferredTone || "TLDR");
     }
-  }, [user]);
+    setSelectedTopics(planetSlugs || []);
+  }, [user, planetSlugs]);
 
   const loadDevices = async () => {
     const res = await fetch("/api/auth/sessions").then((r) => r.json());
@@ -189,8 +197,54 @@ export default function SettingsPage() {
     await refreshAuth();
   };
 
+  const toggleTopic = (slug: string) => {
+    setSelectedTopics((prev) =>
+      prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug]
+    );
+  };
+
+  const saveTopics = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedTopics.length === 0) return;
+    setSavingTopics(true);
+    setStatusMsg(null);
+    try {
+      const res = await fetch("/api/me/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planetSlugs: selectedTopics,
+          preferredTone,
+        }),
+      }).then((r) => r.json());
+
+      if (res?.success) {
+        await refreshAuth();
+        setStatusMsg({
+          ok: true,
+          text:
+            locale === "VI"
+              ? "Đã lưu chủ đề quan tâm & phong cách đọc tin!"
+              : "Topics & AI reading tone saved!",
+        });
+      } else {
+        setStatusMsg({
+          ok: false,
+          text: res?.error || (locale === "VI" ? "Không thể lưu chủ đề." : "Failed to save topics."),
+        });
+      }
+    } finally {
+      setSavingTopics(false);
+    }
+  };
+
   const tabs = [
     { id: "profile" as TabId, icon: User, label: locale === "VI" ? "Hồ sơ" : "Profile" },
+    {
+      id: "topics" as TabId,
+      icon: Sparkles,
+      label: locale === "VI" ? "Chủ đề quan tâm" : "Topics",
+    },
     { id: "security" as TabId, icon: ShieldCheck, label: locale === "VI" ? "Bảo mật & 2FA" : "Security & 2FA" },
     { id: "devices" as TabId, icon: Smartphone, label: locale === "VI" ? "Thiết bị" : "Devices" },
     { id: "notifications" as TabId, icon: Bell, label: locale === "VI" ? "Thông báo" : "Notifications" },
@@ -346,26 +400,110 @@ export default function SettingsPage() {
                   >
                     {locale === "VI" ? "Lưu thay đổi" : "Save changes"}
                   </button>
+                </form>
+              )}
 
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-cyan-500/25 bg-cyan-500/5 p-4">
+              {/* TAB: CUSTOMIZE TOPICS & READING TONE */}
+              {tab === "topics" && (
+                <form onSubmit={saveTopics} className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {locale === "VI" ? "Chủ đề quan tâm" : "Preferred Topics"}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <h2 className="font-display text-xl font-bold">
+                        {locale === "VI" ? "Tùy chỉnh chủ đề quan tâm" : "Customize Preferred Topics"}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {locale === "VI"
-                          ? "Chọn lại các chủ đề yêu thích và phong cách đọc tin AI cho mục Dành cho bạn."
-                          : "Update your favorite topics and AI reading style for For You."}
+                          ? "Các bài viết thuộc những chủ đề bạn chọn sẽ ưu tiên xuất hiện trong mục Dành cho bạn."
+                          : "Stories matching your selected topics will be prioritized in your For You feed."}
                       </p>
                     </div>
-                    <Link
-                      href="/onboarding"
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-cyan-500/40 bg-cyan-500/15 px-4 text-xs font-bold text-cyan-700 hover:bg-cyan-500/25 dark:text-cyan-300 cursor-pointer"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{locale === "VI" ? "Tùy chỉnh chủ đề" : "Customize Topics"}</span>
-                    </Link>
+                    <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                      {selectedTopics.length} / {PLANETS.length}
+                    </span>
                   </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {PLANETS.map((planet) => {
+                      const active = selectedTopics.includes(planet.slug);
+                      return (
+                        <button
+                          key={planet.slug}
+                          type="button"
+                          onClick={() => toggleTopic(planet.slug)}
+                          aria-pressed={active}
+                          className={`flex items-center justify-between rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
+                            active
+                              ? "border-cyan-400 bg-cyan-500/15 shadow-sm"
+                              : "border-slate-200 bg-white/70 hover:border-cyan-400 dark:border-slate-800 dark:bg-slate-950/70"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="h-3.5 w-3.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: planet.colorHex }}
+                            />
+                            <div>
+                              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                {locale === "VI" ? planet.nameVi : planet.nameEn}
+                              </p>
+                              <p className="font-mono text-[11px] text-slate-500">/{planet.slug}</p>
+                            </div>
+                          </div>
+                          <span
+                            className={`flex h-6 w-6 items-center justify-center rounded-full border ${
+                              active
+                                ? "border-cyan-500 bg-cyan-500 text-slate-950"
+                                : "border-slate-300 dark:border-slate-700"
+                            }`}
+                          >
+                            {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-sm font-medium">
+                      {locale === "VI" ? "Phong cách đọc tin AI mặc định" : "Default AI Reading Tone"}
+                    </label>
+                    <div className="inline-flex flex-wrap gap-2">
+                      {(
+                        [
+                          { id: "TLDR", label: locale === "VI" ? "Tóm tắt" : "TL;DR" },
+                          { id: "ELI5", label: locale === "VI" ? "Dễ hiểu" : "Simple" },
+                          { id: "DEEP", label: locale === "VI" ? "Phân tích sâu" : "Deep Dive" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setPreferredTone(opt.id)}
+                          className={`rounded-full px-4 py-1.5 font-mono text-xs font-bold transition-colors cursor-pointer ${
+                            preferredTone === opt.id
+                              ? "bg-cyan-500 text-slate-950"
+                              : "border border-slate-300 text-slate-600 hover:border-cyan-400 dark:border-slate-700 dark:text-slate-300"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={selectedTopics.length === 0 || savingTopics}
+                    className="h-11 rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 px-6 text-sm font-bold text-slate-950 hover:brightness-110 disabled:opacity-40 cursor-pointer"
+                  >
+                    {savingTopics
+                      ? locale === "VI"
+                        ? "Đang lưu..."
+                        : "Saving..."
+                      : locale === "VI"
+                      ? "Lưu tùy chỉnh chủ đề"
+                      : "Save Topics"}
+                  </button>
                 </form>
               )}
 
