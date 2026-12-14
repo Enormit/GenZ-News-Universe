@@ -25,6 +25,9 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Folder,
+  Download,
+  Copy,
+  X,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
@@ -104,6 +107,11 @@ export default function HomePage() {
   const [collectionMenuOpen, setCollectionMenuOpen] = useState(false);
   const [customCollectionInput, setCustomCollectionInput] = useState("");
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
+
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareImageLoading, setShareImageLoading] = useState(true);
+  const [shareImageError, setShareImageError] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatAnswer, setChatAnswer] = useState<string | null>(null);
@@ -169,7 +177,17 @@ export default function HomePage() {
     setChatCached(false);
     setTagFeedback(null);
     setCollectionMenuOpen(false);
+    setShareModalOpen(false);
   }, [activeStoryId]);
+
+  useEffect(() => {
+    if (!shareModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShareModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shareModalOpen]);
 
   useEffect(() => {
     if (!user) {
@@ -954,13 +972,29 @@ export default function HomePage() {
                             <span>{locale === "VI" ? "Tag bạn" : "Tag"}</span>
                           </Link>
                         )}
-                        <Link
-                          href="/login"
-                          className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
-                        >
-                          <Share2 className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
-                          <span>9:16</span>
-                        </Link>
+                        {user ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShareImageLoading(true);
+                              setShareImageError(false);
+                              setShareCopied(false);
+                              setShareModalOpen(true);
+                            }}
+                            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                          >
+                            <Share2 className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+                            <span>9:16</span>
+                          </button>
+                        ) : (
+                          <Link
+                            href="/login"
+                            className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                          >
+                            <Share2 className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+                            <span>9:16</span>
+                          </Link>
+                        )}
                       </div>
                     </div>
 
@@ -1438,6 +1472,116 @@ export default function HomePage() {
           </div>
         )}
       </main>
+
+      {/* 9:16 Cosmic Share Card Preview Modal */}
+      {shareModalOpen && activeStory && user && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={locale === "VI" ? "Xem trước thẻ chia sẻ 9:16" : "9:16 Share Card Preview"}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
+          onClick={() => setShareModalOpen(false)}
+        >
+          <div
+            className="observatory-panel relative flex w-full max-w-md flex-col gap-4 rounded-[28px] p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Share2 className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+                <h3 className="font-display text-base font-bold text-slate-950 dark:text-white">
+                  {locale === "VI" ? "Thẻ chia sẻ 9:16" : "9:16 Cosmic Share Card"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setShareModalOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 text-slate-600 hover:border-cyan-400 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="relative mx-auto flex aspect-[9/16] max-h-[60vh] w-full max-w-[300px] items-center justify-center overflow-hidden rounded-2xl border border-cyan-500/30 bg-[#040711]">
+              {shareImageLoading && !shareImageError && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-cyan-400">
+                  <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+                  <span className="font-mono text-[11px]">
+                    {locale === "VI" ? "Đang kết xuất PNG..." : "Rendering PNG..."}
+                  </span>
+                </div>
+              )}
+              {shareImageError ? (
+                <p className="px-4 text-center text-xs text-slate-400">
+                  {locale === "VI"
+                    ? "Không thể tạo thẻ ảnh lúc này."
+                    : "Unable to render share card right now."}
+                </p>
+              ) : (
+                <img
+                  src={`/api/stories/${encodeURIComponent(activeStory.id)}/share-card?locale=${locale}`}
+                  alt={locale === "VI" ? activeStory.title : activeStory.titleEn}
+                  onLoad={() => setShareImageLoading(false)}
+                  onError={() => {
+                    setShareImageLoading(false);
+                    setShareImageError(true);
+                  }}
+                  className={`h-full w-full object-contain transition-opacity ${
+                    shareImageLoading ? "opacity-0" : "opacity-100"
+                  }`}
+                />
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <a
+                href={`/api/stories/${encodeURIComponent(activeStory.id)}/share-card?locale=${locale}`}
+                download={`genz-universe-${activeStory.slug}-9x16.png`}
+                className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-cyan-500 px-3 text-xs font-bold text-slate-950 hover:bg-cyan-400 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{locale === "VI" ? "Tải PNG" : "Download"}</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  const link = `${window.location.origin}/?story=${encodeURIComponent(activeStory.id)}`;
+                  navigator.clipboard?.writeText(link);
+                  setShareCopied(true);
+                  setTimeout(() => setShareCopied(false), 1800);
+                }}
+                className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5 text-cyan-500" aria-hidden="true" />
+                <span>{shareCopied ? (locale === "VI" ? "Đã chép" : "Copied") : "Copy link"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const shareUrl = `${window.location.origin}/?story=${encodeURIComponent(activeStory.id)}`;
+                  const title = locale === "VI" ? activeStory.title : activeStory.titleEn;
+                  if (navigator.share) {
+                    try {
+                      await navigator.share({ title, url: shareUrl });
+                      return;
+                    } catch {
+                      // fallback to clipboard
+                    }
+                  }
+                  navigator.clipboard?.writeText(shareUrl);
+                  setShareCopied(true);
+                  setTimeout(() => setShareCopied(false), 1800);
+                }}
+                className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-indigo-500/40 bg-indigo-500/10 px-3 text-xs font-semibold text-indigo-700 hover:border-indigo-400 dark:text-indigo-300 cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{locale === "VI" ? "Chia sẻ" : "Share"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
