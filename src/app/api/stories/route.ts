@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAuth } from "@/be/services/auth";
+import {
+  attachGuestCookie,
+  peekGuestStoryQuota,
+  resolveGuestIdentity,
+  truncateStoryForGuestList,
+} from "@/be/services/content-gate";
 import { fetchStories } from "@/be/services/data-service";
 import { normalizeTelexQuery } from "@/shared/search-normalizer";
 
@@ -28,13 +34,35 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  if (!auth) {
+    const { guestKey, cookieIdToSet } = resolveGuestIdentity(req);
+    const guestQuota = await peekGuestStoryQuota(guestKey);
+    const res = NextResponse.json({
+      success: true,
+      data: filtered.map(truncateStoryForGuestList),
+      meta: {
+        total: filtered.length,
+        preferredPlanets: [],
+        telexNormalized: rawUnaccent && telexNormalized !== rawUnaccent ? telexNormalized : null,
+        guestQuota,
+      },
+    });
+    attachGuestCookie(res, cookieIdToSet);
+    return res;
+  }
+
   return NextResponse.json({
     success: true,
-    data: filtered,
+    data: filtered.map((s) => ({
+      ...s,
+      isTruncatedGuest: false,
+      deepGated: false,
+    })),
     meta: {
       total: filtered.length,
-      preferredPlanets: auth?.planetSlugs || [],
+      preferredPlanets: auth.planetSlugs || [],
       telexNormalized: rawUnaccent && telexNormalized !== rawUnaccent ? telexNormalized : null,
+      guestQuota: null,
     },
   });
 }

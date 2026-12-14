@@ -36,6 +36,8 @@ export interface StoryPreview {
   deepDiveVi?: StoryDeepDive;
   deepDiveEn?: StoryDeepDive;
   sources: StorySourceLink[];
+  isTruncatedGuest?: boolean;
+  deepGated?: boolean;
 }
 
 export const PLANETS: PlanetItem[] = [
