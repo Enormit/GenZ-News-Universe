@@ -253,7 +253,10 @@ export function Navbar() {
                 <button
                   key={story.id}
                   type="button"
-                  onClick={() => setCmdOpen(false)}
+                  onClick={() => {
+                    setCmdOpen(false);
+                    router.push(`/?story=${encodeURIComponent(story.id)}`);
+                  }}
                   className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-cyan-500/10 cursor-pointer"
                 >
                   <div className="min-w-0">
@@ -275,6 +278,30 @@ export function Navbar() {
           </div>
         </div>
       )}
+      {/* Mobile Bottom Navigation Dock */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-around gap-1 rounded-full border border-slate-300/80 bg-white/90 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-2xl dark:border-slate-700/70 dark:bg-[#080C18]/90 dark:shadow-black/60 md:hidden"
+      >
+        {navLinks.map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold transition-all cursor-pointer ${
+                active
+                  ? "bg-slate-900 text-white shadow-sm dark:bg-cyan-400 dark:text-slate-950"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </>
   );
 }

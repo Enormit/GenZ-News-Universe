@@ -28,6 +28,8 @@ import {
   Download,
   Copy,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
@@ -115,7 +117,10 @@ export default function HomePage() {
 
   const inspectorWrapperRef = useRef<HTMLDivElement | null>(null);
   const inspectorScrollRef = useRef<HTMLElement | null>(null);
+  const mobileReaderScrollRef = useRef<HTMLDivElement | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [inspectorMaxHeight, setInspectorMaxHeight] = useState<string>("calc(100dvh - 10.5rem)");
+  const [mobileReaderOpen, setMobileReaderOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatAnswer, setChatAnswer] = useState<string | null>(null);
@@ -183,7 +188,17 @@ export default function HomePage() {
     setCollectionMenuOpen(false);
     setShareModalOpen(false);
     inspectorScrollRef.current?.scrollTo({ top: 0 });
+    mobileReaderScrollRef.current?.scrollTo({ top: 0 });
   }, [activeStoryId]);
+
+  useEffect(() => {
+    if (!mobileReaderOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileReaderOpen]);
 
   useEffect(() => {
     const updateInspectorHeight = () => {
@@ -280,6 +295,9 @@ export default function HomePage() {
         setManualFilter(true);
         setSelectedPlanet("all");
         setActiveStoryId(matched.id);
+        if (window.innerWidth < 768) {
+          setMobileReaderOpen(true);
+        }
       } else {
         setActiveStoryId((prev) =>
           loaded.some((s) => s.id === prev) ? prev : loaded[0].id
@@ -610,6 +628,22 @@ export default function HomePage() {
   const activeStory =
     filteredStories.find((s) => s.id === activeStoryId) || filteredStories[0] || null;
 
+  const activeStoryIndex = activeStory
+    ? filteredStories.findIndex((s) => s.id === activeStory.id)
+    : -1;
+  const hasPrevStory = activeStoryIndex > 0;
+  const hasNextStory = activeStoryIndex >= 0 && activeStoryIndex < filteredStories.length - 1;
+
+  const goPrevStory = () => {
+    if (!hasPrevStory) return;
+    setActiveStoryId(filteredStories[activeStoryIndex - 1].id);
+  };
+
+  const goNextStory = () => {
+    if (!hasNextStory) return;
+    setActiveStoryId(filteredStories[activeStoryIndex + 1].id);
+  };
+
   const activePlanetObj = PLANETS.find((p) => p.slug === selectedPlanet);
 
   return (
@@ -791,9 +825,9 @@ export default function HomePage() {
 
         {/* SECTION 2: SPLIT OBSERVATORY (LEFT FEED LIST + RIGHT 360° INSPECTOR) */}
         {activeStory ? (
-          <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <section className="grid grid-cols-1 gap-6 md:grid-cols-12">
             {/* LEFT 5 COLS: Interactive Story Stream */}
-            <div className="space-y-3 lg:col-span-5">
+            <div className="space-y-3 md:col-span-5">
               <div className="flex items-center justify-between px-1">
                 <h2 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                   <Compass className="h-4 w-4 text-cyan-500" aria-hidden="true" />
@@ -826,7 +860,12 @@ export default function HomePage() {
                   <button
                     key={story.id}
                     type="button"
-                    onClick={() => setActiveStoryId(story.id)}
+                    onClick={() => {
+                      setActiveStoryId(story.id);
+                      if (window.innerWidth < 768) {
+                        setMobileReaderOpen(true);
+                      }
+                    }}
                     className={`observatory-panel observatory-panel-hover group flex w-full gap-4 rounded-2xl p-4 text-left transition-all cursor-pointer ${
                       isSelected
                         ? "border-cyan-500 ring-1 ring-cyan-500/40 dark:bg-[#0E1529]/95"
@@ -880,8 +919,11 @@ export default function HomePage() {
               })}
             </div>
 
-            {/* RIGHT 7 COLS: Sticky 360° Story Inspector Panel */}
-            <div ref={inspectorWrapperRef} className="lg:col-span-7 lg:sticky lg:top-20 lg:self-start">
+            {/* RIGHT 7 COLS: Sticky 360° Story Inspector Panel (Tablet & Desktop) */}
+            <div
+              ref={inspectorWrapperRef}
+              className="hidden md:col-span-7 md:block md:sticky md:top-20 md:self-start"
+            >
               <AnimatePresence mode="wait">
                 <motion.article
                   ref={inspectorScrollRef}
@@ -891,7 +933,7 @@ export default function HomePage() {
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ duration: 0.2 }}
                   style={{ maxHeight: inspectorMaxHeight }}
-                  className="observatory-panel cosmic-scroll overflow-x-hidden rounded-[24px] lg:overflow-y-auto lg:overscroll-contain"
+                  className="observatory-panel cosmic-scroll overflow-x-hidden rounded-[24px] md:overflow-y-auto md:overscroll-contain"
                 >
                   {/* Visual Cover */}
                   <div className="relative aspect-[16/7] w-full overflow-hidden rounded-t-[24px] bg-slate-950">
@@ -1512,13 +1554,276 @@ export default function HomePage() {
         )}
       </main>
 
+      {/* Mobile Slide-up Story Reader Sheet (< 768px) */}
+      <AnimatePresence>
+        {mobileReaderOpen && activeStory && (
+          <div className="fixed inset-0 z-50 md:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileReaderOpen(false)}
+              className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={locale === "VI" ? activeStory.title : activeStory.titleEn}
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 30, stiffness: 320 }}
+              className="absolute inset-x-0 bottom-0 flex max-h-[91dvh] flex-col overflow-hidden rounded-t-[26px] border-t border-cyan-500/30 bg-white shadow-2xl dark:bg-[#070B16]"
+            >
+              {/* Sticky Top Bar: Back to list + Prev / Next Story */}
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setMobileReaderOpen(false)}
+                  className="flex h-8 items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-3 text-xs font-semibold text-slate-800 hover:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{locale === "VI" ? "Danh sách" : "Feed"}</span>
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="px-1.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    {activeStoryIndex + 1}/{filteredStories.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!hasPrevStory}
+                    onClick={goPrevStory}
+                    aria-label={locale === "VI" ? "Bài trước" : "Previous story"}
+                    className="flex h-8 items-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{locale === "VI" ? "Trước" : "Prev"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!hasNextStory}
+                    onClick={goNextStory}
+                    aria-label={locale === "VI" ? "Bài tiếp" : "Next story"}
+                    className="flex h-8 items-center gap-1 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-2.5 text-xs font-semibold text-cyan-700 disabled:opacity-40 dark:text-cyan-300 cursor-pointer"
+                  >
+                    <span>{locale === "VI" ? "Tiếp" : "Next"}</span>
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Scrollable Story Content + Horizontal Swipe to Switch Story */}
+              <div
+                ref={mobileReaderScrollRef}
+                onTouchStart={(e) => {
+                  const t0 = e.touches[0];
+                  if (t0) touchStartRef.current = { x: t0.clientX, y: t0.clientY };
+                }}
+                onTouchEnd={(e) => {
+                  const start = touchStartRef.current;
+                  touchStartRef.current = null;
+                  const t1 = e.changedTouches[0];
+                  if (!start || !t1) return;
+                  const dx = t1.clientX - start.x;
+                  const dy = t1.clientY - start.y;
+                  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+                    if (dx < 0) goNextStory();
+                    else goPrevStory();
+                  }
+                }}
+                className="cosmic-scroll flex-1 overflow-y-auto overscroll-contain pb-8"
+              >
+                {/* Visual Cover */}
+                <div className="relative aspect-[16/8] w-full overflow-hidden bg-slate-950">
+                  <img
+                    src={activeStory.coverImageUrl}
+                    alt={locale === "VI" ? activeStory.title : activeStory.titleEn}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#03040A] via-[#03040A]/50 to-transparent" />
+                  <div className="absolute bottom-3 left-4 right-4">
+                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-950">
+                        <Flame className="h-3 w-3" aria-hidden="true" />
+                        {activeStory.heatScore}
+                      </span>
+                      <span className="rounded-full border border-white/20 bg-black/60 px-2 py-0.5 font-mono text-[11px] text-cyan-300 backdrop-blur-md">
+                        {activeStory.sourceCount} {t.feed.sources}
+                      </span>
+                    </div>
+                    <h2 className="font-display text-lg font-bold leading-snug text-white">
+                      {locale === "VI" ? activeStory.title : activeStory.titleEn}
+                    </h2>
+                  </div>
+                </div>
+
+                {/* Body */}
+                <div className="p-4 pb-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <div
+                      role="tablist"
+                      aria-label="AI Reading Tone"
+                      className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-950"
+                    >
+                      {(["TLDR", "ELI5", "DEEP"] as ReadingTone[]).map((item) => (
+                        <button
+                          key={item}
+                          role="tab"
+                          type="button"
+                          aria-selected={tone === item}
+                          onClick={() => {
+                            setTone(item);
+                            setCachedValue("home:tone", item);
+                          }}
+                          className={`rounded-full px-3 py-1 font-mono text-xs font-bold transition-all cursor-pointer ${
+                            tone === item
+                              ? "bg-slate-950 text-white dark:bg-cyan-400 dark:text-slate-950"
+                              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={bookmarkBusy}
+                        onClick={() => toggleBookmark(activeStory.id)}
+                        aria-label="Bookmark"
+                        className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+                          bookmarkMap.has(activeStory.id)
+                            ? "border-cyan-500 bg-cyan-500/15 text-cyan-500"
+                            : "border-slate-300 text-slate-600 hover:border-cyan-500 dark:border-slate-700 dark:text-slate-300"
+                        }`}
+                      >
+                        <Bookmark
+                          className={`h-4 w-4 ${bookmarkMap.has(activeStory.id) ? "fill-cyan-500" : ""}`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      {user ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShareImageLoading(true);
+                            setShareImageError(false);
+                            setShareCopied(false);
+                            setShareModalOpen(true);
+                          }}
+                          className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          <Share2 className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+                          <span>9:16</span>
+                        </button>
+                      ) : (
+                        <Link
+                          href="/login"
+                          className="flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:border-indigo-500 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          <Share2 className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+                          <span>9:16</span>
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+
+                  {tone === "TLDR" && (
+                    <div className="space-y-2.5">
+                      <ul className="space-y-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                        {(locale === "VI" ? activeStory.tldrVi : activeStory.tldrEn).map(
+                          (bullet, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <CheckCircle2
+                                className="mt-0.5 h-4 w-4 shrink-0 text-cyan-600 dark:text-cyan-400"
+                                aria-hidden="true"
+                              />
+                              <span>{bullet}</span>
+                            </li>
+                          )
+                        )}
+                      </ul>
+                      {!user && activeStory.isTruncatedGuest && (
+                        <Link
+                          href="/login"
+                          className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-cyan-500 px-4 py-1.5 text-xs font-bold text-slate-950"
+                        >
+                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{locale === "VI" ? "Đăng nhập mở khóa" : "Sign in to unlock"}</span>
+                        </Link>
+                      )}
+                    </div>
+                  )}
+
+                  {tone === "ELI5" &&
+                    (!user && activeStory.isTruncatedGuest ? (
+                      <Link
+                        href="/login"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500 px-4 py-1.5 text-xs font-bold text-slate-950"
+                      >
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{locale === "VI" ? "Đăng nhập mở khóa" : "Sign in to unlock"}</span>
+                      </Link>
+                    ) : (
+                      <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                        {locale === "VI" ? activeStory.eli5Vi : activeStory.eli5En}
+                      </p>
+                    ))}
+
+                  {tone === "DEEP" &&
+                    (user ? (
+                      <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                        {(locale === "VI"
+                          ? activeStory.deepDiveVi?.facts || activeStory.tldrVi
+                          : activeStory.deepDiveEn?.facts || activeStory.tldrEn
+                        ).map((fact, idx) => (
+                          <li key={idx}>{fact}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <Link
+                        href="/login"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500 px-4 py-1.5 text-xs font-bold text-slate-950"
+                      >
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.feed.gatedBtn}</span>
+                      </Link>
+                    ))}
+
+                  {/* Citations */}
+                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                      {locale === "VI" ? "Nguồn gốc:" : "Citations:"}
+                    </span>
+                    {activeStory.sources.map((src) => (
+                      <a
+                        key={src.name}
+                        href={src.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <span>{src.name}</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* 9:16 Cosmic Share Card Preview Modal */}
       {shareModalOpen && activeStory && user && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={locale === "VI" ? "Xem trước thẻ chia sẻ 9:16" : "9:16 Share Card Preview"}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
           onClick={() => setShareModalOpen(false)}
         >
           <div
