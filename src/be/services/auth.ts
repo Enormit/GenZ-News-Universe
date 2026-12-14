@@ -213,6 +213,7 @@ export interface AuthContext {
   passwordAgeDays: number | null;
   passwordExpired90d: boolean;
   planetSlugs: string[];
+  planetWeights: Record<string, number>;
 }
 
 export async function getCurrentAuth(): Promise<AuthContext | null> {
@@ -259,10 +260,16 @@ export async function getCurrentAuth(): Promise<AuthContext | null> {
     .limit(1);
 
   const userPlanetRows = await db
-    .select({ slug: planets.slug })
+    .select({ slug: planets.slug, weight: userPlanets.weight })
     .from(userPlanets)
     .innerJoin(planets, eq(userPlanets.planetId, planets.id))
     .where(eq(userPlanets.userId, userRow.id));
+
+  userPlanetRows.sort((a, b) => Number(b.weight) - Number(a.weight));
+  const planetWeights: Record<string, number> = {};
+  for (const row of userPlanetRows) {
+    planetWeights[row.slug] = Number(row.weight);
+  }
 
   let passwordAgeDays: number | null = null;
   let passwordExpired90d = false;
@@ -296,5 +303,6 @@ export async function getCurrentAuth(): Promise<AuthContext | null> {
     passwordAgeDays,
     passwordExpired90d,
     planetSlugs: userPlanetRows.map((p) => p.slug),
+    planetWeights,
   };
 }

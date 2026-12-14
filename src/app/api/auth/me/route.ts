@@ -12,6 +12,7 @@ export async function GET() {
         passwordAgeDays: null,
         passwordExpired90d: false,
         planetSlugs: [],
+        planetWeights: {},
       },
     });
   }
@@ -24,6 +25,7 @@ export async function GET() {
       passwordAgeDays: auth.passwordAgeDays,
       passwordExpired90d: auth.passwordExpired90d,
       planetSlugs: auth.planetSlugs,
+      planetWeights: auth.planetWeights,
     },
   });
 }
