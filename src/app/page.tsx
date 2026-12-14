@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Flame,
@@ -23,6 +24,7 @@ import {
   Star,
   SlidersHorizontal,
   ChevronDown,
+  Folder,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
@@ -53,7 +55,17 @@ interface TagFriendOption {
   publicId: string;
 }
 
+interface BookmarkEntry {
+  storyId: string;
+  collectionName: string;
+  createdAt: string;
+}
+
+const DEFAULT_COLLECTION = "Mặc định";
+const PRESET_COLLECTIONS = ["Mặc định", "Đọc sau", "Quan trọng"];
+
 export default function HomePage() {
+  const router = useRouter();
   const { locale, t } = useLocale();
   const { user, planetSlugs } = useAuth();
   const [stories, setStories] = useState<StoryPreview[]>(
@@ -75,7 +87,13 @@ export default function HomePage() {
   const [tone, setTone] = useState<ReadingTone>(
     () => getCachedValue<ReadingTone>("home:tone") ?? "TLDR"
   );
-  const [bookmarked, setBookmarked] = useState<Record<string, boolean>>({});
+  const [bookmarkItems, setBookmarkItems] = useState<BookmarkEntry[]>(() =>
+    user ? getCachedValue<BookmarkEntry[]>(`bookmarks:${user.id}`) ?? [] : []
+  );
+  const [selectedCollection, setSelectedCollection] = useState<string>("ALL");
+  const [collectionMenuOpen, setCollectionMenuOpen] = useState(false);
+  const [customCollectionInput, setCustomCollectionInput] = useState("");
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatAnswer, setChatAnswer] = useState<string | null>(null);
@@ -140,7 +158,31 @@ export default function HomePage() {
     setChatError(null);
     setChatCached(false);
     setTagFeedback(null);
+    setCollectionMenuOpen(false);
   }, [activeStoryId]);
+
+  useEffect(() => {
+    if (!user) {
+      setBookmarkItems([]);
+      setSelectedCollection("ALL");
+      return;
+    }
+    const cacheKey = `bookmarks:${user.id}`;
+    const cached = getCachedValue<BookmarkEntry[]>(cacheKey);
+    if (cached) {
+      setBookmarkItems(cached);
+      return;
+    }
+
+    fetchWithPageCache<BookmarkEntry[]>(cacheKey, async () => {
+      const res = await fetch("/api/bookmarks").then((r) => r.json());
+      return res?.success && Array.isArray(res.data?.items) ? res.data.items : undefined;
+    })
+      .then((items) => {
+        if (items) setBookmarkItems(items);
+      })
+      .catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     if (!user || !tagPanelOpen) return;
@@ -229,7 +271,34 @@ export default function HomePage() {
     setCachedValue("home:selectedPlanet", slug);
   };
 
+  const bookmarkMap = useMemo(() => {
+    const map = new Map<string, BookmarkEntry>();
+    for (const item of bookmarkItems) {
+      map.set(item.storyId, item);
+    }
+    return map;
+  }, [bookmarkItems]);
+
+  const availableCollections = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of bookmarkItems) {
+      counts.set(item.collectionName, (counts.get(item.collectionName) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
+  }, [bookmarkItems]);
+
   const filteredStories = useMemo(() => {
+    if (selectedPlanet === "saved") {
+      const orderMap = new Map(bookmarkItems.map((item, idx) => [item.storyId, idx]));
+      return stories
+        .filter((story) => {
+          const bm = bookmarkMap.get(story.id);
+          if (!bm) return false;
+          return selectedCollection === "ALL" || bm.collectionName === selectedCollection;
+        })
+        .sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
+    }
+
     const base = stories.filter(
       (story) =>
         selectedPlanet === "all" ||
@@ -243,7 +312,73 @@ export default function HomePage() {
     }
 
     return base;
-  }, [stories, selectedPlanet, preferredSet]);
+  }, [stories, selectedPlanet, preferredSet, bookmarkItems, bookmarkMap, selectedCollection]);
+
+  const toggleBookmark = async (storyId: string) => {
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    if (bookmarkBusy) return;
+    setBookmarkBusy(true);
+    const existing = bookmarkMap.get(storyId);
+    try {
+      if (existing) {
+        const res = await fetch(`/api/bookmarks?storyId=${encodeURIComponent(storyId)}`, {
+          method: "DELETE",
+        }).then((r) => r.json());
+        if (res?.success) {
+          setBookmarkItems((prev) => {
+            const next = prev.filter((item) => item.storyId !== storyId);
+            setCachedValue(`bookmarks:${user.id}`, next);
+            return next;
+          });
+          setCollectionMenuOpen(false);
+        }
+      } else {
+        const res = await fetch("/api/bookmarks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ storyId, collectionName: DEFAULT_COLLECTION }),
+        }).then((r) => r.json());
+        if (res?.success && res.data) {
+          setBookmarkItems((prev) => {
+            const next = [res.data, ...prev.filter((item) => item.storyId !== storyId)];
+            setCachedValue(`bookmarks:${user.id}`, next);
+            return next;
+          });
+        }
+      }
+    } finally {
+      setBookmarkBusy(false);
+    }
+  };
+
+  const changeBookmarkCollection = async (storyId: string, rawName: string) => {
+    const collectionName = rawName.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!user || !collectionName || bookmarkBusy) return;
+    setBookmarkBusy(true);
+    try {
+      const res = await fetch("/api/bookmarks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storyId, collectionName }),
+      }).then((r) => r.json());
+      if (res?.success && res.data) {
+        setBookmarkItems((prev) => {
+          const next = prev.map((item) =>
+            item.storyId === storyId ? { ...item, collectionName: res.data.collectionName } : item
+          );
+          setCachedValue(`bookmarks:${user.id}`, next);
+          return next;
+        });
+        setCustomCollectionInput("");
+        setCollectionMenuOpen(false);
+      }
+    } finally {
+      setBookmarkBusy(false);
+    }
+  };
 
   const askStoryAi = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -406,6 +541,30 @@ export default function HomePage() {
               </button>
             )}
 
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  selectTopic("saved");
+                  setSelectedCollection("ALL");
+                  setShowCustomTopics(false);
+                }}
+                className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-all cursor-pointer ${
+                  selectedPlanet === "saved"
+                    ? "border-sky-400 bg-sky-500 text-slate-950 shadow-sm"
+                    : "border-slate-300 bg-white/80 text-slate-700 hover:border-sky-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-200"
+                }`}
+              >
+                <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{locale === "VI" ? "Đã lưu" : "Saved"}</span>
+                {bookmarkItems.length > 0 && (
+                  <span className="rounded-full bg-slate-950/15 px-1.5 py-0.5 font-mono text-[10px] dark:bg-white/15">
+                    {bookmarkItems.length}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               aria-expanded={showCustomTopics}
@@ -432,6 +591,39 @@ export default function HomePage() {
               />
             </button>
           </div>
+
+          {selectedPlanet === "saved" && user && (
+            <div className="observatory-panel mt-2.5 flex flex-wrap items-center gap-2 rounded-2xl p-3">
+              <button
+                type="button"
+                onClick={() => setSelectedCollection("ALL")}
+                className={`flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                  selectedCollection === "ALL"
+                    ? "border-cyan-400 bg-cyan-500 text-slate-950"
+                    : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300"
+                }`}
+              >
+                <span>{locale === "VI" ? "Tất cả" : "All"}</span>
+                <span className="font-mono text-[10px]">({bookmarkItems.length})</span>
+              </button>
+              {availableCollections.map((col) => (
+                <button
+                  key={col.name}
+                  type="button"
+                  onClick={() => setSelectedCollection(col.name)}
+                  className={`flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                    selectedCollection === col.name
+                      ? "border-cyan-400 bg-cyan-500 text-slate-950"
+                      : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300"
+                  }`}
+                >
+                  <Folder className="h-3 w-3" aria-hidden="true" />
+                  <span>{col.name}</span>
+                  <span className="font-mono text-[10px]">({col.count})</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {showCustomTopics && (
             <div className="observatory-panel mt-2.5 flex flex-wrap gap-2 rounded-2xl p-3">
@@ -478,7 +670,11 @@ export default function HomePage() {
                 <h2 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                   <Compass className="h-4 w-4 text-cyan-500" aria-hidden="true" />
                   <span>
-                    {locale === "VI"
+                    {selectedPlanet === "saved"
+                      ? locale === "VI"
+                        ? `Tin đã lưu (${filteredStories.length})`
+                        : `Saved Stories (${filteredStories.length})`
+                      : locale === "VI"
                       ? `Tin mới nhất (${filteredStories.length})`
                       : `Latest News (${filteredStories.length})`}
                   </span>
@@ -629,24 +825,37 @@ export default function HomePage() {
                         ))}
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() =>
-                            setBookmarked((prev) => ({
-                              ...prev,
-                              [activeStory.id]: !prev[activeStory.id],
-                            }))
-                          }
+                          disabled={bookmarkBusy}
+                          onClick={() => toggleBookmark(activeStory.id)}
                           aria-label="Bookmark"
                           className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer ${
-                            bookmarked[activeStory.id]
+                            bookmarkMap.has(activeStory.id)
                               ? "border-cyan-500 bg-cyan-500/15 text-cyan-500"
                               : "border-slate-300 text-slate-600 hover:border-cyan-500 dark:border-slate-700 dark:text-slate-300"
                           }`}
                         >
-                          <Bookmark className="h-4 w-4" aria-hidden="true" />
+                          <Bookmark
+                            className={`h-4 w-4 ${bookmarkMap.has(activeStory.id) ? "fill-cyan-500" : ""}`}
+                            aria-hidden="true"
+                          />
                         </button>
+                        {user && bookmarkMap.has(activeStory.id) && (
+                          <button
+                            type="button"
+                            onClick={() => setCollectionMenuOpen((prev) => !prev)}
+                            className="flex h-9 items-center gap-1.5 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-3 text-xs font-semibold text-cyan-700 hover:border-cyan-500 dark:text-cyan-300 cursor-pointer"
+                          >
+                            <Folder className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{bookmarkMap.get(activeStory.id)?.collectionName}</span>
+                            <ChevronDown
+                              className={`h-3 w-3 transition-transform ${collectionMenuOpen ? "rotate-180" : ""}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        )}
                         {user ? (
                           <button
                             type="button"
@@ -681,6 +890,69 @@ export default function HomePage() {
                         </Link>
                       </div>
                     </div>
+
+                    {/* Inline Collection Switcher Panel */}
+                    {user && collectionMenuOpen && bookmarkMap.has(activeStory.id) && (
+                      <div className="mb-5 rounded-2xl border border-cyan-500/30 bg-cyan-500/5 p-4">
+                        <p className="mb-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                          {locale === "VI" ? "Chọn hoặc tạo bộ sưu tập" : "Assign collection"}
+                        </p>
+                        <div className="mb-3 flex flex-wrap gap-1.5">
+                          {Array.from(
+                            new Set([
+                              ...PRESET_COLLECTIONS,
+                              ...availableCollections.map((c) => c.name),
+                            ])
+                          ).map((colName) => {
+                            const isCurrent =
+                              bookmarkMap.get(activeStory.id)?.collectionName === colName;
+                            return (
+                              <button
+                                key={colName}
+                                type="button"
+                                disabled={bookmarkBusy}
+                                onClick={() => changeBookmarkCollection(activeStory.id, colName)}
+                                className={`flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                                  isCurrent
+                                    ? "border-cyan-400 bg-cyan-500 text-slate-950"
+                                    : "border-slate-300 bg-white/80 text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-200"
+                                }`}
+                              >
+                                <Folder className="h-3 w-3" aria-hidden="true" />
+                                <span>{colName}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            changeBookmarkCollection(activeStory.id, customCollectionInput);
+                          }}
+                          className="flex gap-2"
+                        >
+                          <input
+                            type="text"
+                            maxLength={40}
+                            value={customCollectionInput}
+                            onChange={(e) => setCustomCollectionInput(e.target.value)}
+                            placeholder={
+                              locale === "VI"
+                                ? "Tên bộ sưu tập mới (VD: AI 2026)..."
+                                : "New collection name..."
+                            }
+                            className="h-9 flex-1 rounded-full border border-slate-300 bg-white px-3.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                          />
+                          <button
+                            type="submit"
+                            disabled={bookmarkBusy || !customCollectionInput.trim()}
+                            className="h-9 rounded-full bg-cyan-500 px-4 text-xs font-bold text-slate-950 hover:bg-cyan-400 disabled:opacity-50 cursor-pointer"
+                          >
+                            {locale === "VI" ? "Lưu" : "Save"}
+                          </button>
+                        </form>
+                      </div>
+                    )}
 
                     {/* Inline Tag Friend Panel */}
                     {user && tagPanelOpen && (

@@ -42,6 +42,8 @@ export function clearUserScopedCache(userId?: string): void {
     "friends:",
     "tags:",
     "chat-quota:",
+    "bookmarks:",
+    "guest-story:",
     "sessions:",
     "admin-key:",
     "admin-sources:",
