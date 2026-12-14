@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -28,7 +28,13 @@ import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useAuth } from "@/fe/components/providers/auth-provider";
-import { MOCK_STORIES, PLANETS } from "@/shared/mock-data";
+import {
+  fetchWithPageCache,
+  getCachedValue,
+  invalidateCache,
+  setCachedValue,
+} from "@/fe/lib/page-cache";
+import { MOCK_STORIES, PLANETS, StoryPreview } from "@/shared/mock-data";
 
 const PLANET_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   "ai-tech": Cpu,
@@ -45,15 +51,50 @@ const PLANET_ICONS: Record<string, React.ComponentType<{ className?: string }>> 
 
 type ToneOption = "TLDR" | "ELI5" | "DEEP";
 
+interface SwipeRecord {
+  storyId: string;
+  planetSlug: string;
+  action: "SWIPE_RIGHT" | "SWIPE_LEFT";
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default function OnboardingPage() {
   const { locale, t } = useLocale();
-  const { user, planetSlugs, refreshAuth } = useAuth();
+  const { user, planetSlugs, loading: authLoading, refreshAuth } = useAuth();
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedPlanets, setSelectedPlanets] = useState<string[]>(["ai-tech", "saigon", "career"]);
   const [tone, setTone] = useState<ToneOption>("TLDR");
+  const [allStories, setAllStories] = useState<StoryPreview[]>(
+    () =>
+      getCachedValue<StoryPreview[]>("stories:list:auth") ??
+      getCachedValue<StoryPreview[]>("stories:list:guest") ??
+      MOCK_STORIES
+  );
   const [swipeIndex, setSwipeIndex] = useState(0);
+  const [recordedSwipes, setRecordedSwipes] = useState<SwipeRecord[]>([]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (authLoading) return;
+    const cacheKey = user ? "stories:list:auth" : "stories:list:guest";
+    const cached = getCachedValue<StoryPreview[]>(cacheKey);
+    if (cached && cached.length > 0) {
+      setAllStories(cached);
+      return;
+    }
+    fetchWithPageCache<StoryPreview[]>(cacheKey, async () => {
+      const res = await fetch("/api/stories").then((r) => r.json());
+      return res?.success && Array.isArray(res.data) && res.data.length > 0
+        ? res.data
+        : undefined;
+    })
+      .then((loaded) => {
+        if (loaded && loaded.length > 0) setAllStories(loaded);
+      })
+      .catch(() => {});
+  }, [authLoading, user]);
 
   useEffect(() => {
     if (planetSlugs.length > 0) {
@@ -64,14 +105,61 @@ export default function OnboardingPage() {
     }
   }, [planetSlugs, user]);
 
+  const calibrationStories = useMemo(() => {
+    const selectedSet = new Set(selectedPlanets);
+    const byPlanet = new Map<string, StoryPreview[]>();
+    for (const st of allStories) {
+      if (!selectedSet.has(st.planetSlug)) continue;
+      const list = byPlanet.get(st.planetSlug) ?? [];
+      list.push(st);
+      byPlanet.set(st.planetSlug, list);
+    }
+
+    const picked: StoryPreview[] = [];
+    const pickedIds = new Set<string>();
+    let round = 0;
+    while (picked.length < 4 && round < 4) {
+      let addedInRound = false;
+      for (const slug of selectedPlanets) {
+        const list = byPlanet.get(slug);
+        if (list && list[round] && !pickedIds.has(list[round].id)) {
+          picked.push(list[round]);
+          pickedIds.add(list[round].id);
+          addedInRound = true;
+          if (picked.length >= 4) break;
+        }
+      }
+      if (!addedInRound) break;
+      round += 1;
+    }
+
+    if (picked.length < 3) {
+      for (const st of allStories) {
+        if (!pickedIds.has(st.id)) {
+          picked.push(st);
+          pickedIds.add(st.id);
+          if (picked.length >= 4) break;
+        }
+      }
+    }
+
+    return picked.length > 0 ? picked : MOCK_STORIES.slice(0, 3);
+  }, [allStories, selectedPlanets]);
+
   const togglePlanet = (slug: string) => {
     setSelectedPlanets((prev) =>
       prev.includes(slug) ? prev.filter((p) => p !== slug) : [...prev, slug]
     );
   };
 
-  const handleSwipe = async () => {
-    if (swipeIndex < MOCK_STORIES.length - 1) {
+  const handleSwipeChoice = async (action: "SWIPE_RIGHT" | "SWIPE_LEFT") => {
+    const current = calibrationStories[swipeIndex];
+    const nextSwipes = current
+      ? [...recordedSwipes, { storyId: current.id, planetSlug: current.planetSlug, action }]
+      : recordedSwipes;
+    setRecordedSwipes(nextSwipes);
+
+    if (swipeIndex < calibrationStories.length - 1) {
       setSwipeIndex((i) => i + 1);
       return;
     }
@@ -79,14 +167,19 @@ export default function OnboardingPage() {
     setSaving(true);
     try {
       if (user) {
+        const validSwipes = nextSwipes.filter((s) => UUID_RE.test(s.storyId));
         await fetch("/api/me/onboarding", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             planetSlugs: selectedPlanets,
             preferredTone: tone,
+            swipes: validSwipes,
           }),
         });
+        setCachedValue("home:tone", tone);
+        invalidateCache("home:selectedPlanet");
+        invalidateCache("home:manualFilter");
         await refreshAuth();
       }
     } finally {
@@ -95,8 +188,8 @@ export default function OnboardingPage() {
     }
   };
 
-  const currentStory = MOCK_STORIES[swipeIndex];
-  const sampleStory = MOCK_STORIES[0];
+  const currentStory = calibrationStories[swipeIndex] || calibrationStories[0];
+  const sampleStory = calibrationStories[0] || allStories[0] || MOCK_STORIES[0];
 
   return (
     <div className="relative min-h-screen pb-20">
@@ -275,8 +368,8 @@ export default function OnboardingPage() {
                 {tone === "DEEP" && (
                   <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                     {locale === "VI"
-                      ? "Đối chiếu số liệu từ 7 nguồn báo chính thống + góc nhìn chuyên gia về tác động dài hạn tới giao thông đô thị và giá bất động sản khu Đông."
-                      : "Cross-checked facts across 7 verified newsrooms plus urban mobility & real-estate impact analysis."}
+                      ? sampleStory.deepDiveVi?.facts?.[0] || sampleStory.eli5Vi
+                      : sampleStory.deepDiveEn?.facts?.[0] || sampleStory.eli5En}
                   </p>
                 )}
               </div>
@@ -292,7 +385,11 @@ export default function OnboardingPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep(3)}
+                  onClick={() => {
+                    setSwipeIndex(0);
+                    setRecordedSwipes([]);
+                    setStep(3);
+                  }}
                   className="flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-6 text-sm font-semibold text-white hover:brightness-110 cursor-pointer"
                 >
                   <span>{t.onboarding.next}</span>
@@ -317,7 +414,7 @@ export default function OnboardingPage() {
                   {t.onboarding.step3Title}
                 </h1>
                 <span className="rounded-lg bg-violet-500/15 px-2.5 py-1 font-mono text-xs font-semibold text-violet-700 dark:text-violet-300">
-                  {swipeIndex + 1} / {MOCK_STORIES.length}
+                  {swipeIndex + 1} / {calibrationStories.length}
                 </span>
               </div>
 
@@ -326,7 +423,8 @@ export default function OnboardingPage() {
                 drag="x"
                 dragConstraints={{ left: 0, right: 0 }}
                 onDragEnd={(_, info) => {
-                  if (Math.abs(info.offset.x) > 90) handleSwipe();
+                  if (info.offset.x > 90) handleSwipeChoice("SWIPE_RIGHT");
+                  else if (info.offset.x < -90) handleSwipeChoice("SWIPE_LEFT");
                 }}
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -354,7 +452,7 @@ export default function OnboardingPage() {
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={handleSwipe}
+                  onClick={() => handleSwipeChoice("SWIPE_LEFT")}
                   className="flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 transition-colors hover:border-indigo-500 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
                 >
                   <ThumbsDown className="h-4 w-4" aria-hidden="true" />
@@ -363,7 +461,7 @@ export default function OnboardingPage() {
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={handleSwipe}
+                  onClick={() => handleSwipeChoice("SWIPE_RIGHT")}
                   className="flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 text-sm font-semibold text-white shadow-md transition-all hover:brightness-110 cursor-pointer"
                 >
                   <ThumbsUp className="h-4 w-4" aria-hidden="true" />

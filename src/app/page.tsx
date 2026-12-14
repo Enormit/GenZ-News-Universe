@@ -70,7 +70,7 @@ const PRESET_COLLECTIONS = ["Mặc định", "Đọc sau", "Quan trọng"];
 export default function HomePage() {
   const router = useRouter();
   const { locale, t } = useLocale();
-  const { user, planetSlugs, loading: authLoading } = useAuth();
+  const { user, planetSlugs, planetWeights, loading: authLoading } = useAuth();
   const storiesCacheKey = user ? "stories:list:auth" : "stories:list:guest";
   const [stories, setStories] = useState<StoryPreview[]>(
     () =>
@@ -336,10 +336,12 @@ export default function HomePage() {
 
   const orderedPlanets = useMemo(() => {
     if (preferredSet.size === 0) return PLANETS;
-    const mine = PLANETS.filter((p) => preferredSet.has(p.slug));
+    const mine = PLANETS.filter((p) => preferredSet.has(p.slug)).sort(
+      (a, b) => (planetWeights[b.slug] ?? 1.0) - (planetWeights[a.slug] ?? 1.0)
+    );
     const others = PLANETS.filter((p) => !preferredSet.has(p.slug));
     return [...mine, ...others];
-  }, [preferredSet]);
+  }, [preferredSet, planetWeights]);
 
   const selectTopic = (slug: string) => {
     setManualFilter(true);
@@ -385,11 +387,24 @@ export default function HomePage() {
 
     if (selectedPlanet === "for-you" && preferredSet.size > 0) {
       const matched = base.filter((s) => preferredSet.has(s.planetSlug));
-      return matched.length > 0 ? matched : base;
+      if (matched.length > 0) {
+        return [...matched].sort(
+          (a, b) => (planetWeights[b.planetSlug] ?? 1.0) - (planetWeights[a.planetSlug] ?? 1.0)
+        );
+      }
+      return base;
     }
 
     return base;
-  }, [stories, selectedPlanet, preferredSet, bookmarkItems, bookmarkMap, selectedCollection]);
+  }, [
+    stories,
+    selectedPlanet,
+    preferredSet,
+    planetWeights,
+    bookmarkItems,
+    bookmarkMap,
+    selectedCollection,
+  ]);
 
   const toggleBookmark = async (storyId: string) => {
     if (!user) {

@@ -10,6 +10,7 @@ interface AuthContextValue {
   passwordAgeDays: number | null;
   passwordExpired90d: boolean;
   planetSlugs: string[];
+  planetWeights: Record<string, number>;
   loading: boolean;
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
@@ -23,6 +24,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [passwordAgeDays, setPasswordAgeDays] = useState<number | null>(null);
   const [passwordExpired90d, setPasswordExpired90d] = useState(false);
   const [planetSlugs, setPlanetSlugs] = useState<string[]>([]);
+  const [planetWeights, setPlanetWeights] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const previousUserIdRef = useRef<string | null>(null);
   const authInFlightRef = useRef<Promise<void> | null>(null);
@@ -48,6 +50,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setPasswordAgeDays(res.data.passwordAgeDays ?? null);
           setPasswordExpired90d(Boolean(res.data.passwordExpired90d));
           setPlanetSlugs(Array.isArray(res.data.planetSlugs) ? res.data.planetSlugs : []);
+          setPlanetWeights(
+            res.data.planetWeights && typeof res.data.planetWeights === "object"
+              ? res.data.planetWeights
+              : {}
+          );
         }
       } catch {
         // Keep current state on network errors
@@ -75,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setPasswordAgeDays(null);
     setPasswordExpired90d(false);
     setPlanetSlugs([]);
+    setPlanetWeights({});
   }, []);
 
   return (
@@ -85,6 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         passwordAgeDays,
         passwordExpired90d,
         planetSlugs,
+        planetWeights,
         loading,
         refreshAuth,
         logout,
