@@ -196,7 +196,7 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/crawler/sync", { method: "POST" }).then((r) => r.json());
       if (res?.success) {
-        invalidateCache("stories:list");
+        invalidateCache("stories:list:");
         setSources(res.data.sources);
         setSyncMessage(
           locale === "VI"
@@ -216,7 +216,7 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/admin/reclassify", { method: "POST" }).then((r) => r.json());
       if (res?.success) {
-        invalidateCache("stories:list");
+        invalidateCache("stories:list:");
         setSyncMessage(
           locale === "VI"
             ? `Đã kiểm tra ${res.data.totalChecked} tin · Cập nhật lại chủ đề cho ${res.data.updatedCount} tin.`

@@ -48,7 +48,10 @@ export function Navbar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const searchableStories = getCachedValue<StoryPreview[]>("stories:list") ?? MOCK_STORIES;
+  const searchableStories =
+    getCachedValue<StoryPreview[]>("stories:list:auth") ??
+    getCachedValue<StoryPreview[]>("stories:list:guest") ??
+    MOCK_STORIES;
   const cmdResults = cmdQuery.trim()
     ? searchableStories.filter((s) => {
         const { rawUnaccent, telexNormalized } = normalizeTelexQuery(cmdQuery);

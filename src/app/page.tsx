@@ -67,10 +67,20 @@ const PRESET_COLLECTIONS = ["Mặc định", "Đọc sau", "Quan trọng"];
 export default function HomePage() {
   const router = useRouter();
   const { locale, t } = useLocale();
-  const { user, planetSlugs } = useAuth();
+  const { user, planetSlugs, loading: authLoading } = useAuth();
+  const storiesCacheKey = user ? "stories:list:auth" : "stories:list:guest";
   const [stories, setStories] = useState<StoryPreview[]>(
-    () => getCachedValue<StoryPreview[]>("stories:list") ?? MOCK_STORIES
+    () =>
+      getCachedValue<StoryPreview[]>("stories:list:auth") ??
+      getCachedValue<StoryPreview[]>("stories:list:guest") ??
+      MOCK_STORIES
   );
+  const [guestQuota, setGuestQuota] = useState<{
+    usedToday: number;
+    dailyLimit: number;
+    remainingToday: number;
+    exhausted?: boolean;
+  } | null>(() => getCachedValue("guest:quota:meta") ?? null);
   const [selectedPlanet, setSelectedPlanet] = useState<string>(
     () => getCachedValue<string>("home:selectedPlanet") ?? "all"
   );
@@ -220,6 +230,8 @@ export default function HomePage() {
   }, [chatCooldown]);
 
   useEffect(() => {
+    if (authLoading) return;
+
     const applyLoadedStories = (loaded: StoryPreview[]) => {
       setStories(loaded);
       const storyParam = new URLSearchParams(window.location.search).get("story");
@@ -235,14 +247,18 @@ export default function HomePage() {
       }
     };
 
-    const cachedStories = getCachedValue<StoryPreview[]>("stories:list");
+    const cachedStories = getCachedValue<StoryPreview[]>(storiesCacheKey);
     if (cachedStories && cachedStories.length > 0) {
       applyLoadedStories(cachedStories);
       return;
     }
 
-    fetchWithPageCache<StoryPreview[]>("stories:list", async () => {
+    fetchWithPageCache<StoryPreview[]>(storiesCacheKey, async () => {
       const res = await fetch("/api/stories").then((r) => r.json());
+      if (res?.meta?.guestQuota) {
+        setGuestQuota(res.meta.guestQuota);
+        setCachedValue("guest:quota:meta", res.meta.guestQuota);
+      }
       return res?.success && Array.isArray(res.data) && res.data.length > 0
         ? res.data
         : undefined;
@@ -253,7 +269,50 @@ export default function HomePage() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [authLoading, storiesCacheKey]);
+
+  useEffect(() => {
+    if (authLoading || user || !activeStoryId) return;
+    const guestStoryKey = `guest-story:${activeStoryId}`;
+
+    const applyGuestDetail = (detail: {
+      story: StoryPreview;
+      gated: boolean;
+      quota: { usedToday: number; dailyLimit: number; remainingToday: number; exhausted?: boolean } | null;
+    }) => {
+      if (detail.quota) {
+        setGuestQuota(detail.quota);
+        setCachedValue("guest:quota:meta", detail.quota);
+      }
+      setStories((prev) => {
+        const next = prev.map((s) => (s.id === detail.story.id ? detail.story : s));
+        setCachedValue("stories:list:guest", next);
+        return next;
+      });
+    };
+
+    const cachedDetail = getCachedValue<{
+      story: StoryPreview;
+      gated: boolean;
+      quota: { usedToday: number; dailyLimit: number; remainingToday: number; exhausted?: boolean } | null;
+    }>(guestStoryKey);
+
+    if (cachedDetail) {
+      applyGuestDetail(cachedDetail);
+      return;
+    }
+
+    fetchWithPageCache(guestStoryKey, async () => {
+      const res = await fetch(`/api/stories/${encodeURIComponent(activeStoryId)}`).then((r) =>
+        r.json()
+      );
+      return res?.success && res.data?.story ? res.data : undefined;
+    })
+      .then((detail) => {
+        if (detail) applyGuestDetail(detail);
+      })
+      .catch(() => {});
+  }, [authLoading, user, activeStoryId]);
 
   const preferredSet = useMemo(() => new Set(planetSlugs), [planetSlugs]);
 
@@ -590,6 +649,20 @@ export default function HomePage() {
                 aria-hidden="true"
               />
             </button>
+
+            {!user && guestQuota && (
+              <Link
+                href="/login"
+                className="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3.5 font-mono text-[11px] font-semibold text-cyan-700 hover:border-cyan-400 dark:text-cyan-300"
+              >
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                <span>
+                  {locale === "VI"
+                    ? `Đọc miễn phí: còn ${guestQuota.remainingToday}/${guestQuota.dailyLimit} bài`
+                    : `Free today: ${guestQuota.remainingToday}/${guestQuota.dailyLimit} left`}
+                </span>
+              </Link>
+            )}
           </div>
 
           {selectedPlanet === "saved" && user && (
@@ -1051,33 +1124,67 @@ export default function HomePage() {
                             )
                           )}
                         </ul>
-                      </div>
-                    )}
-
-                    {tone === "ELI5" && (
-                      <div className="space-y-3">
-                        <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4 text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
-                          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-                            <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{locale === "VI" ? "Giải thích dễ hiểu" : "Plain Explanation"}</span>
-                          </p>
-                          <p>{locale === "VI" ? activeStory.eli5Vi : activeStory.eli5En}</p>
-                        </div>
-
-                        {(activeStory.whyItMattersVi || activeStory.whyItMattersEn) && (
-                          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                            <p className="mb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                              {locale === "VI" ? "Ảnh hưởng gì tới bạn?" : "Why It Matters To You"}
-                            </p>
-                            <p>
+                        {!user && activeStory.isTruncatedGuest && (
+                          <div className="mt-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/5 p-4">
+                            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                               {locale === "VI"
-                                ? activeStory.whyItMattersVi || activeStory.eli5Vi
-                                : activeStory.whyItMattersEn || activeStory.eli5En}
+                                ? "Bạn đã dùng hết 3 lượt đọc miễn phí hôm nay cho khách. Đăng nhập để mở khóa toàn bộ tóm tắt TL;DR, giải thích dễ hiểu và phân tích 360°."
+                                : "You've reached today's 3-story guest limit. Sign in to unlock full TL;DR, ELI5, and 360° analysis."}
                             </p>
+                            <Link
+                              href="/login"
+                              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cyan-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400 cursor-pointer"
+                            >
+                              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{locale === "VI" ? "Đăng nhập mở khóa" : "Sign in to unlock"}</span>
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
                           </div>
                         )}
                       </div>
                     )}
+
+                    {tone === "ELI5" &&
+                      (!user && activeStory.isTruncatedGuest ? (
+                        <div className="rounded-2xl border border-cyan-500/30 bg-slate-100/80 p-5 dark:bg-slate-950/70">
+                          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                            {locale === "VI"
+                              ? "Bạn đã dùng hết 3 lượt đọc miễn phí hôm nay cho khách. Đăng nhập để xem phần Giải thích dễ hiểu và tác động thực tế."
+                              : "You've reached today's 3-story guest limit. Sign in to unlock the plain explanation and personal impact."}
+                          </p>
+                          <Link
+                            href="/login"
+                            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cyan-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400 cursor-pointer"
+                          >
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{locale === "VI" ? "Đăng nhập mở khóa" : "Sign in to unlock"}</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4 text-[15px] leading-relaxed text-slate-800 dark:text-slate-200">
+                            <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                              <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{locale === "VI" ? "Giải thích dễ hiểu" : "Plain Explanation"}</span>
+                            </p>
+                            <p>{locale === "VI" ? activeStory.eli5Vi : activeStory.eli5En}</p>
+                          </div>
+
+                          {(activeStory.whyItMattersVi || activeStory.whyItMattersEn) && (
+                            <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                              <p className="mb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                                {locale === "VI" ? "Ảnh hưởng gì tới bạn?" : "Why It Matters To You"}
+                              </p>
+                              <p>
+                                {locale === "VI"
+                                  ? activeStory.whyItMattersVi || activeStory.eli5Vi
+                                  : activeStory.whyItMattersEn || activeStory.eli5En}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
 
                     {tone === "DEEP" &&
                       (user ? (
