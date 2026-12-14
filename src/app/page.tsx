@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -112,6 +112,10 @@ export default function HomePage() {
   const [shareImageLoading, setShareImageLoading] = useState(true);
   const [shareImageError, setShareImageError] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+
+  const inspectorWrapperRef = useRef<HTMLDivElement | null>(null);
+  const inspectorScrollRef = useRef<HTMLElement | null>(null);
+  const [inspectorMaxHeight, setInspectorMaxHeight] = useState<string>("calc(100dvh - 10.5rem)");
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatAnswer, setChatAnswer] = useState<string | null>(null);
@@ -178,7 +182,25 @@ export default function HomePage() {
     setTagFeedback(null);
     setCollectionMenuOpen(false);
     setShareModalOpen(false);
+    inspectorScrollRef.current?.scrollTo({ top: 0 });
   }, [activeStoryId]);
+
+  useEffect(() => {
+    const updateInspectorHeight = () => {
+      const rect = inspectorWrapperRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const topOffset = Math.max(80, Math.ceil(rect.top));
+      setInspectorMaxHeight(`calc(100dvh - ${topOffset + 20}px)`);
+    };
+
+    updateInspectorHeight();
+    window.addEventListener("scroll", updateInspectorHeight, { passive: true });
+    window.addEventListener("resize", updateInspectorHeight);
+    return () => {
+      window.removeEventListener("scroll", updateInspectorHeight);
+      window.removeEventListener("resize", updateInspectorHeight);
+    };
+  }, [showCustomTopics, selectedPlanet, bookmarkItems.length]);
 
   useEffect(() => {
     if (!shareModalOpen) return;
@@ -859,15 +881,17 @@ export default function HomePage() {
             </div>
 
             {/* RIGHT 7 COLS: Sticky 360° Story Inspector Panel */}
-            <div className="lg:col-span-7">
+            <div ref={inspectorWrapperRef} className="lg:col-span-7 lg:sticky lg:top-20 lg:self-start">
               <AnimatePresence mode="wait">
                 <motion.article
+                  ref={inspectorScrollRef}
                   key={activeStory.id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ duration: 0.2 }}
-                  className="observatory-panel cosmic-scroll overflow-hidden rounded-[24px] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain"
+                  style={{ maxHeight: inspectorMaxHeight }}
+                  className="observatory-panel cosmic-scroll overflow-x-hidden rounded-[24px] lg:overflow-y-auto lg:overscroll-contain"
                 >
                   {/* Visual Cover */}
                   <div className="relative aspect-[16/7] w-full overflow-hidden rounded-t-[24px] bg-slate-950">
@@ -894,7 +918,7 @@ export default function HomePage() {
                   </div>
 
                   {/* Inspector Body */}
-                  <div className="p-6">
+                  <div className="p-5 pb-8 sm:p-6 sm:pb-8">
                     {/* Tone Tabs + Action Buttons */}
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                       <div

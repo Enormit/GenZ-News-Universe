@@ -32,7 +32,7 @@
     background-color: var(--bg-space);
     color: var(--text-primary);
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: clip;
     transition: background-color 200ms ease, color 200ms ease;
   }
 
