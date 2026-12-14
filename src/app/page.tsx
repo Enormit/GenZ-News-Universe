@@ -867,10 +867,10 @@ export default function HomePage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ duration: 0.2 }}
-                  className="observatory-panel sticky top-20 overflow-hidden rounded-[24px]"
+                  className="observatory-panel cosmic-scroll overflow-hidden rounded-[24px] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain"
                 >
                   {/* Visual Cover */}
-                  <div className="relative aspect-[16/7] w-full overflow-hidden bg-slate-950">
+                  <div className="relative aspect-[16/7] w-full overflow-hidden rounded-t-[24px] bg-slate-950">
                     <img
                       src={activeStory.coverImageUrl}
                       alt={locale === "VI" ? activeStory.title : activeStory.titleEn}
