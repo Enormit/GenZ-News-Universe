@@ -68,6 +68,7 @@ interface BookmarkEntry {
 
 const DEFAULT_COLLECTION = "Mặc định";
 const PRESET_COLLECTIONS = ["Mặc định", "Đọc sau", "Quan trọng"];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export default function HomePage() {
   const router = useRouter();
@@ -190,6 +191,25 @@ export default function HomePage() {
     inspectorScrollRef.current?.scrollTo({ top: 0 });
     mobileReaderScrollRef.current?.scrollTo({ top: 0 });
   }, [activeStoryId]);
+
+  useEffect(() => {
+    if (authLoading || !user || !activeStoryId || !UUID_RE.test(activeStoryId)) return;
+    const viewKey = `story-viewed:${user.id}:${activeStoryId}`;
+    if (getCachedValue<boolean>(viewKey)) return;
+
+    const timer = setTimeout(() => {
+      setCachedValue(viewKey, true);
+      fetch(`/api/stories/${encodeURIComponent(activeStoryId)}/interact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "VIEW" }),
+      })
+        .then(() => invalidateCache("admin-analytics:"))
+        .catch(() => {});
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [authLoading, user, activeStoryId]);
 
   useEffect(() => {
     if (!mobileReaderOpen) return;
@@ -623,6 +643,20 @@ export default function HomePage() {
     } finally {
       setTagLoading(false);
     }
+  };
+
+  const recordShareInteraction = (storyId: string) => {
+    if (!user || !UUID_RE.test(storyId)) return;
+    const shareKey = `story-shared:${user.id}:${storyId}`;
+    if (getCachedValue<boolean>(shareKey)) return;
+    setCachedValue(shareKey, true);
+    fetch(`/api/stories/${encodeURIComponent(storyId)}/interact`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "SHARE" }),
+    })
+      .then(() => invalidateCache("admin-analytics:"))
+      .catch(() => {});
   };
 
   const activeStory =
@@ -1882,6 +1916,7 @@ export default function HomePage() {
               <a
                 href={`/api/stories/${encodeURIComponent(activeStory.id)}/share-card?locale=${locale}`}
                 download={`genz-universe-${activeStory.slug}-9x16.png`}
+                onClick={() => recordShareInteraction(activeStory.id)}
                 className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-cyan-500 px-3 text-xs font-bold text-slate-950 hover:bg-cyan-400 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1894,6 +1929,7 @@ export default function HomePage() {
                   navigator.clipboard?.writeText(link);
                   setShareCopied(true);
                   setTimeout(() => setShareCopied(false), 1800);
+                  recordShareInteraction(activeStory.id);
                 }}
                 className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:border-cyan-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
               >
@@ -1903,6 +1939,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={async () => {
+                  recordShareInteraction(activeStory.id);
                   const shareUrl = `${window.location.origin}/?story=${encodeURIComponent(activeStory.id)}`;
                   const title = locale === "VI" ? activeStory.title : activeStory.titleEn;
                   if (navigator.share) {

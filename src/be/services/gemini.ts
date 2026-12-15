@@ -28,7 +28,10 @@ export async function testGeminiConnection(overrideKey?: string): Promise<{
       model: MODEL,
       contents: "Reply with exactly one word: OK",
     });
-    await logAiUsage("SUMMARIZE", MODEL);
+    await logAiUsage("SUMMARIZE", MODEL, {
+      promptTokens: res.usageMetadata?.promptTokenCount ?? 0,
+      completionTokens: res.usageMetadata?.candidatesTokenCount ?? 0,
+    });
     return {
       ok: true,
       model: MODEL,
@@ -230,7 +233,10 @@ Mô tả: ${input.snippet.slice(0, 1000)}`;
           responseMimeType: "application/json",
         },
       });
-      await logAiUsage("SUMMARIZE", MODEL);
+      await logAiUsage("SUMMARIZE", MODEL, {
+      promptTokens: res.usageMetadata?.promptTokenCount ?? 0,
+      completionTokens: res.usageMetadata?.candidatesTokenCount ?? 0,
+    });
 
       const text = res.text;
       if (!text) continue;
@@ -354,7 +360,10 @@ ${listText}`;
         responseMimeType: "application/json",
       },
     });
-    await logAiUsage("SUMMARIZE", MODEL);
+    await logAiUsage("SUMMARIZE", MODEL, {
+      promptTokens: res.usageMetadata?.promptTokenCount ?? 0,
+      completionTokens: res.usageMetadata?.candidatesTokenCount ?? 0,
+    });
 
     const rawText = res.text;
     if (!rawText) continue;

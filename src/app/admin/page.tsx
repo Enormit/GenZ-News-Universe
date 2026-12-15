@@ -16,6 +16,8 @@ import {
   Zap,
   Lock,
   Trash2,
+  BarChart3,
+  ExternalLink,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -36,6 +38,7 @@ import {
   invalidateCache,
   setCachedValue,
 } from "@/fe/lib/page-cache";
+import type { AdminAnalyticsDTO } from "@/be/services/analytics";
 
 interface SourceRow {
   id: string;
@@ -56,16 +59,6 @@ interface AiKeyStatus {
   storiesCount: number;
 }
 
-const CHART_DATA = [
-  { day: "T2", reads: 1240 },
-  { day: "T3", reads: 1680 },
-  { day: "T4", reads: 1510 },
-  { day: "T5", reads: 2190 },
-  { day: "T6", reads: 2640 },
-  { day: "T7", reads: 3120 },
-  { day: "CN", reads: 2890 },
-];
-
 export default function AdminPage() {
   const { locale } = useLocale();
   const { user, loading: authLoading, refreshAuth } = useAuth();
@@ -79,6 +72,13 @@ export default function AdminPage() {
       ? getCachedValue<AiKeyStatus>(`admin-key:${user.id}`) ?? null
       : null
   );
+  const [analytics, setAnalytics] = useState<AdminAnalyticsDTO | null>(() =>
+    user?.role === "ADMIN"
+      ? getCachedValue<AdminAnalyticsDTO>(`admin-analytics:${user.id}`) ?? null
+      : null
+  );
+  const [refreshingStats, setRefreshingStats] = useState(false);
+  const [chartMode, setChartMode] = useState<"engagement" | "pipeline">("engagement");
   const [newSourceName, setNewSourceName] = useState("");
   const [newSourceUrl, setNewSourceUrl] = useState("");
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
@@ -92,34 +92,51 @@ export default function AdminPage() {
     if (!user || user.role !== "ADMIN") return;
     const keyCacheKey = `admin-key:${user.id}`;
     const srcCacheKey = `admin-sources:${user.id}`;
+    const analyticsCacheKey = `admin-analytics:${user.id}`;
 
     const cachedKey = !force ? getCachedValue<AiKeyStatus>(keyCacheKey) : undefined;
     const cachedSrc = !force ? getCachedValue<SourceRow[]>(srcCacheKey) : undefined;
+    const cachedAnalytics = !force ? getCachedValue<AdminAnalyticsDTO>(analyticsCacheKey) : undefined;
 
     if (cachedKey) setKeyStatus(cachedKey);
     if (cachedSrc) setSources(cachedSrc);
-    if (cachedKey && cachedSrc) return;
+    if (cachedAnalytics) setAnalytics(cachedAnalytics);
+    if (cachedKey && cachedSrc && cachedAnalytics) return;
 
-    const [keyData, srcData] = await Promise.all([
-      fetchWithPageCache<AiKeyStatus>(
-        keyCacheKey,
-        async () => {
-          const r = await fetch("/api/admin/ai-key").then((res) => res.json());
-          return r?.success ? r.data : undefined;
-        },
-        { force }
-      ),
-      fetchWithPageCache<SourceRow[]>(
-        srcCacheKey,
-        async () => {
-          const r = await fetch("/api/admin/sources").then((res) => res.json());
-          return r?.success ? r.data : undefined;
-        },
-        { force }
-      ),
-    ]);
-    if (keyData) setKeyStatus(keyData);
-    if (srcData) setSources(srcData);
+    if (force) setRefreshingStats(true);
+    try {
+      const [keyData, srcData, analyticsData] = await Promise.all([
+        fetchWithPageCache<AiKeyStatus>(
+          keyCacheKey,
+          async () => {
+            const r = await fetch("/api/admin/ai-key").then((res) => res.json());
+            return r?.success ? r.data : undefined;
+          },
+          { force }
+        ),
+        fetchWithPageCache<SourceRow[]>(
+          srcCacheKey,
+          async () => {
+            const r = await fetch("/api/admin/sources").then((res) => res.json());
+            return r?.success ? r.data : undefined;
+          },
+          { force }
+        ),
+        fetchWithPageCache<AdminAnalyticsDTO>(
+          analyticsCacheKey,
+          async () => {
+            const r = await fetch("/api/admin/analytics").then((res) => res.json());
+            return r?.success ? r.data : undefined;
+          },
+          { force }
+        ),
+      ]);
+      if (keyData) setKeyStatus(keyData);
+      if (srcData) setSources(srcData);
+      if (analyticsData) setAnalytics(analyticsData);
+    } finally {
+      if (force) setRefreshingStats(false);
+    }
   };
 
   useEffect(() => {
@@ -327,6 +344,24 @@ export default function AdminPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
+              disabled={refreshingStats || syncing || reclassifying}
+              onClick={() => loadAdminData(true)}
+              className="flex h-11 items-center gap-2 rounded-full border border-slate-300 bg-white/80 px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-60 dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/10 cursor-pointer"
+            >
+              <BarChart3 className={`h-4 w-4 text-cyan-500 ${refreshingStats ? "animate-pulse" : ""}`} />
+              <span>
+                {refreshingStats
+                  ? locale === "VI"
+                    ? "Đang tải..."
+                    : "Refreshing..."
+                  : locale === "VI"
+                  ? "Làm mới số liệu"
+                  : "Refresh Stats"}
+              </span>
+            </button>
+
+            <button
+              type="button"
               disabled={reclassifying || syncing}
               onClick={handleReclassify}
               className="flex h-11 items-center gap-2 rounded-full border border-slate-300 bg-white/80 px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-60 dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/10 cursor-pointer"
@@ -370,36 +405,48 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* 4 KPI Cards */}
+        {/* 4 Real KPI Cards */}
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               icon: Users,
-              label: locale === "VI" ? "Trạng thái Gemini Key" : "Gemini Key Status",
-              value: keyStatus?.configured ? "ACTIVE" : "NOT SET",
-              sub: keyStatus?.source === "admin_encrypted" ? "AES-256 Encrypted" : keyStatus?.source === "env" ? "From .env.local" : "Chưa cấu hình",
-              accent: keyStatus?.configured ? "text-emerald-500" : "text-indigo-500",
+              label: locale === "VI" ? "Người dùng hệ thống" : "Total Users",
+              value: String(analytics?.kpis.totalUsers ?? 0),
+              sub:
+                locale === "VI"
+                  ? `${analytics?.kpis.activeUsers7d ?? 0} hoạt động 7d · ${analytics?.kpis.activeUsers24h ?? 0} trong 24h`
+                  : `${analytics?.kpis.activeUsers7d ?? 0} active 7d · ${analytics?.kpis.activeUsers24h ?? 0} in 24h`,
+              accent: "text-cyan-400",
             },
             {
               icon: Newspaper,
-              label: locale === "VI" ? "Tổng cụm tin hiện có" : "Total Story Clusters",
-              value: String(keyStatus?.storiesCount ?? 3),
-              sub: `${sources.filter((s) => s.active).length} nguồn RSS đang bật`,
-              accent: "text-sky-500",
+              label: locale === "VI" ? "Tổng cụm tin & Lưu trữ" : "Story Clusters",
+              value: String(analytics?.kpis.totalStories ?? keyStatus?.storiesCount ?? 0),
+              sub:
+                locale === "VI"
+                  ? `+${analytics?.kpis.storiesToday ?? 0} hôm nay · ${analytics?.kpis.totalBookmarks ?? 0} đã lưu · ${analytics?.kpis.activeSources ?? sources.filter((s) => s.active).length}/${analytics?.kpis.totalSources ?? sources.length} RSS`
+                  : `+${analytics?.kpis.storiesToday ?? 0} today · ${analytics?.kpis.totalBookmarks ?? 0} saved · ${analytics?.kpis.activeSources ?? sources.filter((s) => s.active).length}/${analytics?.kpis.totalSources ?? sources.length} RSS`,
+              accent: "text-sky-400",
             },
             {
               icon: Sparkles,
-              label: "Gemini Calls Today",
-              value: `${keyStatus?.aiCallsToday ?? 0} / 1,500`,
-              sub: "Free Tier ($0.00)",
-              accent: "text-cyan-500",
+              label: locale === "VI" ? "Gemini Calls Hôm nay" : "Gemini Calls Today",
+              value: `${analytics?.kpis.aiCallsToday ?? keyStatus?.aiCallsToday ?? 0} / ${analytics?.kpis.aiDailyQuota ?? 1500}`,
+              sub:
+                locale === "VI"
+                  ? `${(analytics?.kpis.tokensToday ?? 0).toLocaleString()} tokens hôm nay · ${(analytics?.kpis.tokens7d ?? 0).toLocaleString()} / 7d`
+                  : `${(analytics?.kpis.tokensToday ?? 0).toLocaleString()} tokens today · ${(analytics?.kpis.tokens7d ?? 0).toLocaleString()} / 7d`,
+              accent: "text-indigo-400",
             },
             {
               icon: Database,
-              label: "Storage Tiering",
-              value: "HOT + WARM",
-              sub: "Auto-prune >14d · R2 >60d",
-              accent: "text-violet-500",
+              label: locale === "VI" ? "Phân tầng lưu trữ" : "Storage Tiering",
+              value: `HOT ${analytics?.kpis.tiers.hot ?? 0} · WARM ${analytics?.kpis.tiers.warm ?? 0} · COLD ${analytics?.kpis.tiers.cold ?? 0}`,
+              sub:
+                locale === "VI"
+                  ? `${analytics?.kpis.tiers.vectorCount ?? 0} vectors · Vòng đời 5d → 15d → 30d`
+                  : `${analytics?.kpis.tiers.vectorCount ?? 0} vectors · Policy 5d → 15d → 30d`,
+              accent: "text-violet-400",
             },
           ].map((kpi) => {
             const Icon = kpi.icon;
@@ -423,21 +470,66 @@ export default function AdminPage() {
         {/* Analytics Chart + Real Admin Gemini Key */}
         <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
           <section className="observatory-panel rounded-[24px] p-6 lg:col-span-8">
-            <h2 className="mb-4 font-display text-base font-bold">
-              {locale === "VI" ? "Lượt đọc tin trong 7 ngày qua" : "Article Reads (Last 7 Days)"}
-            </h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-bold">
+                  {chartMode === "engagement"
+                    ? locale === "VI"
+                      ? "Tương tác & Lượt đọc 7 ngày qua"
+                      : "Engagement & Reads (Last 7 Days)"
+                    : locale === "VI"
+                    ? "Tin mới & Lượt gọi Gemini AI (7 ngày)"
+                    : "New Stories & Gemini AI Calls (7 Days)"}
+                </h2>
+                <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                  {locale === "VI"
+                    ? `${analytics?.kpis.totalInteractions7d ?? 0} tương tác · ${analytics?.kpis.views7d ?? 0} lượt đọc · ${analytics?.kpis.aiCalls7d ?? 0} AI calls`
+                    : `${analytics?.kpis.totalInteractions7d ?? 0} interactions · ${analytics?.kpis.views7d ?? 0} reads · ${analytics?.kpis.aiCalls7d ?? 0} AI calls`}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 rounded-full border border-slate-300/80 bg-slate-100/80 p-1 dark:border-slate-700 dark:bg-slate-900/80">
+                <button
+                  type="button"
+                  onClick={() => setChartMode("engagement")}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                    chartMode === "engagement"
+                      ? "bg-cyan-500 text-slate-950"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  }`}
+                >
+                  {locale === "VI" ? "Lượt đọc" : "Engagement"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMode("pipeline")}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                    chartMode === "pipeline"
+                      ? "bg-indigo-500 text-white"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  }`}
+                >
+                  {locale === "VI" ? "Tin & AI" : "Stories & AI"}
+                </button>
+              </div>
+            </div>
+
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={CHART_DATA}>
+                <AreaChart data={analytics?.dailySeries ?? []}>
                   <defs>
                     <linearGradient id="readGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.35} />
                       <stop offset="95%" stopColor="#22D3EE" stopOpacity={0} />
                     </linearGradient>
+                    <linearGradient id="indigoGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#818CF8" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#818CF8" stopOpacity={0} />
+                    </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
-                  <XAxis dataKey="day" stroke="#94A3B8" fontSize={12} />
-                  <YAxis stroke="#94A3B8" fontSize={12} />
+                  <XAxis dataKey="day" stroke="#94A3B8" fontSize={11} />
+                  <YAxis stroke="#94A3B8" fontSize={11} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "#080C18",
@@ -447,14 +539,49 @@ export default function AdminPage() {
                       fontSize: 12,
                     }}
                   />
-                  <Area
-                    type="monotone"
-                    dataKey="reads"
-                    stroke="#22D3EE"
-                    strokeWidth={2.5}
-                    fillOpacity={1}
-                    fill="url(#readGrad)"
-                  />
+                  {chartMode === "engagement" ? (
+                    <>
+                      <Area
+                        type="monotone"
+                        dataKey="interactions"
+                        name={locale === "VI" ? "Tổng tương tác" : "Total Interactions"}
+                        stroke="#22D3EE"
+                        strokeWidth={2.5}
+                        fillOpacity={1}
+                        fill="url(#readGrad)"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="views"
+                        name={locale === "VI" ? "Lượt mở đọc" : "Article Views"}
+                        stroke="#818CF8"
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#indigoGrad)"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Area
+                        type="monotone"
+                        dataKey="newStories"
+                        name={locale === "VI" ? "Tin mới cào" : "New Stories"}
+                        stroke="#38BDF8"
+                        strokeWidth={2.5}
+                        fillOpacity={1}
+                        fill="url(#readGrad)"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="aiCalls"
+                        name={locale === "VI" ? "Lượt gọi Gemini" : "Gemini Calls"}
+                        stroke="#34D399"
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#indigoGrad)"
+                      />
+                    </>
+                  )}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -522,6 +649,120 @@ export default function AdminPage() {
             <div className="mt-6 border-t border-slate-200 pt-4 font-mono text-[11px] text-slate-500 dark:border-slate-800">
               AES-256-GCM encrypted · Server-only
             </div>
+          </section>
+        </div>
+
+        {/* Topic Distribution + Top Engaged Stories & AI Telemetry */}
+        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <section className="observatory-panel rounded-[24px] p-6 lg:col-span-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-base font-bold">
+                {locale === "VI" ? "Phân bổ tin & Tương tác theo Chủ đề" : "Topics & Engagement Breakdown"}
+              </h2>
+              <span className="font-mono text-[11px] text-slate-500">
+                {analytics?.topicBreakdown.length ?? 0} {locale === "VI" ? "chủ đề" : "topics"}
+              </span>
+            </div>
+            <div className="space-y-3">
+              {(analytics?.topicBreakdown ?? []).map((topic) => {
+                const maxStories = Math.max(
+                  1,
+                  ...(analytics?.topicBreakdown ?? []).map((t) => t.storyCount)
+                );
+                const pct = Math.round((topic.storyCount / maxStories) * 100);
+                return (
+                  <div key={topic.slug} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">
+                        {locale === "VI" ? topic.nameVi : topic.nameEn}
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-500">
+                        {topic.storyCount} {locale === "VI" ? "tin" : "stories"} · {topic.interactionCount}{" "}
+                        {locale === "VI" ? "tương tác" : "reads"} · {topic.bookmarkCount}{" "}
+                        {locale === "VI" ? "lưu" : "saved"}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 transition-all"
+                        style={{ width: `${Math.max(4, pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              {(!analytics || analytics.topicBreakdown.length === 0) && (
+                <p className="text-xs text-slate-500">
+                  {locale === "VI" ? "Chưa có dữ liệu chủ đề." : "No topic data yet."}
+                </p>
+              )}
+            </div>
+          </section>
+
+          <section className="observatory-panel flex flex-col justify-between rounded-[24px] p-6 lg:col-span-6">
+            <div>
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="font-display text-base font-bold">
+                  {locale === "VI" ? "Top bài viết được quan tâm" : "Top Engaged Stories"}
+                </h2>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {analytics?.kpis.totalChatMessages ?? 0} {locale === "VI" ? "câu hỏi AI" : "AI chats"}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {(analytics?.topStories ?? []).map((item, idx) => (
+                  <Link
+                    key={item.id}
+                    href={`/?story=${encodeURIComponent(item.id)}`}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-white/60 px-3.5 py-2.5 transition-colors hover:border-cyan-400 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-cyan-500/50"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] font-bold text-cyan-500">
+                          #{idx + 1}
+                        </span>
+                        <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-400">
+                          {locale === "VI" ? item.planetNameVi : item.planetNameEn}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        {item.title}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-slate-500">
+                      <span>{item.interactions} reads</span>
+                      <span>·</span>
+                      <span>{item.bookmarks} saved</span>
+                      <ExternalLink className="h-3 w-3 text-cyan-500" />
+                    </div>
+                  </Link>
+                ))}
+                {(!analytics || analytics.topStories.length === 0) && (
+                  <p className="text-xs text-slate-500">
+                    {locale === "VI" ? "Chưa có dữ liệu bài viết." : "No story engagement data yet."}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {analytics && analytics.byOperation7d.length > 0 && (
+              <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-800">
+                <p className="mb-2 font-mono text-[11px] font-bold uppercase text-slate-500">
+                  {locale === "VI" ? "Phân bổ Gemini AI (7 ngày)" : "Gemini AI Breakdown (7d)"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {analytics.byOperation7d.map((op) => (
+                    <span
+                      key={op.operation}
+                      className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] text-cyan-600 dark:text-cyan-300"
+                    >
+                      {op.operation}: {op.calls} calls ({op.tokens.toLocaleString()} tok)
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         </div>
 
