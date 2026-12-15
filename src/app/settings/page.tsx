@@ -15,6 +15,9 @@ import {
   Lock,
   Sparkles,
   Check,
+  CheckCheck,
+  RefreshCw,
+  ExternalLink,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
@@ -39,13 +42,27 @@ interface DeviceSession {
   isCurrent: boolean;
 }
 
+interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  actionUrl: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+interface NotificationPayload {
+  items: NotificationItem[];
+  unreadCount: number;
+}
+
 export default function SettingsPage() {
   const { locale, setLocale } = useLocale();
   const {
     user,
     planetSlugs,
     twoFaEnabled,
-    passwordAgeDays,
     passwordExpired90d,
     loading,
     refreshAuth,
@@ -55,7 +72,6 @@ export default function SettingsPage() {
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
-  const [reengageDays, setReengageDays] = useState(3);
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [preferredTone, setPreferredTone] = useState<"TLDR" | "ELI5" | "DEEP">("TLDR");
   const [savingTopics, setSavingTopics] = useState(false);
@@ -76,12 +92,39 @@ export default function SettingsPage() {
     user ? getCachedValue<DeviceSession[]>(`sessions:${user.id}`) ?? [] : []
   );
 
+  // Notifications state
+  const [notifData, setNotifData] = useState<NotificationPayload>(() =>
+    user
+      ? getCachedValue<NotificationPayload>(`notifications:${user.id}`) ?? {
+          items: [],
+          unreadCount: 0,
+        }
+      : { items: [], unreadCount: 0 }
+  );
+  const [notifFilter, setNotifFilter] = useState<"all" | "unread">("all");
+  const [refreshingNotifs, setRefreshingNotifs] = useState(false);
+
+  useEffect(() => {
+    const paramTab = new URLSearchParams(window.location.search).get("tab") as TabId | null;
+    if (
+      paramTab &&
+      ["profile", "topics", "security", "devices", "notifications"].includes(paramTab)
+    ) {
+      setTab(paramTab);
+    }
+    const onTabEvent = (e: Event) => {
+      const nextTab = (e as CustomEvent<TabId>).detail;
+      if (nextTab) setTab(nextTab);
+    };
+    window.addEventListener("gnu:settings-tab", onTabEvent);
+    return () => window.removeEventListener("gnu:settings-tab", onTabEvent);
+  }, []);
+
   useEffect(() => {
     if (user) {
       setDisplayName(user.displayName);
       setUsername(user.username);
       setBio(user.bio || "");
-      setReengageDays(user.emailReengageDays || 3);
       setPreferredTone(user.preferredTone || "TLDR");
     }
     setSelectedTopics(planetSlugs || []);
@@ -106,11 +149,51 @@ export default function SettingsPage() {
     if (rows) setDevices(rows);
   };
 
+  const loadNotifications = async (force = false) => {
+    if (!user) return;
+    const cacheKey = `notifications:${user.id}`;
+    const cached = !force ? getCachedValue<NotificationPayload>(cacheKey) : undefined;
+    if (cached) {
+      setNotifData(cached);
+      return;
+    }
+    if (force) setRefreshingNotifs(true);
+    try {
+      const data = await fetchWithPageCache<NotificationPayload>(
+        cacheKey,
+        async () => {
+          const res = await fetch("/api/notifications").then((r) => r.json());
+          return res?.success && res.data ? res.data : undefined;
+        },
+        { force }
+      );
+      if (data) {
+        setNotifData(data);
+        window.dispatchEvent(new Event("gnu:notifications-updated"));
+      }
+    } finally {
+      if (force) setRefreshingNotifs(false);
+    }
+  };
+
   useEffect(() => {
     if (user && tab === "devices") {
       loadDevices(false).catch(() => {});
     }
+    if (user && tab === "notifications") {
+      loadNotifications(false).catch(() => {});
+    }
   }, [user, tab]);
+
+  useEffect(() => {
+    if (!user) return;
+    const syncNotifs = () => {
+      const cached = getCachedValue<NotificationPayload>(`notifications:${user.id}`);
+      if (cached) setNotifData(cached);
+    };
+    window.addEventListener("gnu:notifications-updated", syncNotifs);
+    return () => window.removeEventListener("gnu:notifications-updated", syncNotifs);
+  }, [user]);
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,7 +272,7 @@ export default function SettingsPage() {
       await refreshAuth();
       setStatusMsg({
         ok: true,
-        text: locale === "VI" ? "Đã đổi mật khẩu & đặt lại mốc 90 ngày!" : "Password updated!",
+        text: locale === "VI" ? "Đã đổi mật khẩu thành công!" : "Password updated!",
       });
     } else {
       setStatusMsg({ ok: false, text: res?.error || "Failed to update password" });
@@ -210,14 +293,36 @@ export default function SettingsPage() {
     if (res?.success) await loadDevices(true);
   };
 
-  const updateReengageDays = async (days: number) => {
-    setReengageDays(days);
-    await fetch("/api/me/profile", {
+  const markNotifRead = (id: string) => {
+    if (!user) return;
+    const next: NotificationPayload = {
+      items: notifData.items.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+      unreadCount: Math.max(0, notifData.unreadCount - 1),
+    };
+    setNotifData(next);
+    setCachedValue(`notifications:${user.id}`, next);
+    window.dispatchEvent(new Event("gnu:notifications-updated"));
+    fetch("/api/notifications", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ emailReengageDays: days }),
-    });
-    await refreshAuth();
+      body: JSON.stringify({ id }),
+    }).catch(() => {});
+  };
+
+  const markAllNotifsRead = () => {
+    if (!user || notifData.unreadCount === 0) return;
+    const next: NotificationPayload = {
+      items: notifData.items.map((n) => ({ ...n, isRead: true })),
+      unreadCount: 0,
+    };
+    setNotifData(next);
+    setCachedValue(`notifications:${user.id}`, next);
+    window.dispatchEvent(new Event("gnu:notifications-updated"));
+    fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ markAll: true }),
+    }).catch(() => {});
   };
 
   const toggleTopic = (slug: string) => {
@@ -288,8 +393,8 @@ export default function SettingsPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             {locale === "VI"
-              ? "Quản lý thông tin cá nhân, bảo mật 2FA, phiên đăng nhập và thông báo email."
-              : "Manage profile details, 2FA security, active sessions, and email alerts."}
+              ? "Quản lý thông tin cá nhân, bảo mật 2FA, phiên đăng nhập và thông báo hoạt động."
+              : "Manage profile details, 2FA security, active sessions, and activity notifications."}
           </p>
         </div>
 
@@ -540,35 +645,23 @@ export default function SettingsPage() {
                     {locale === "VI" ? "Bảo mật & Xác thực 2 lớp (2FA)" : "Security & 2FA"}
                   </h2>
 
-                  <div
-                    className={`flex items-start gap-3 rounded-2xl border p-4 ${
-                      passwordExpired90d
-                        ? "border-violet-500/40 bg-violet-500/10"
-                        : "border-sky-500/30 bg-sky-500/10"
-                    }`}
-                  >
-                    <AlertTriangle
-                      className={`mt-0.5 h-5 w-5 shrink-0 ${
-                        passwordExpired90d ? "text-violet-500" : "text-sky-500"
-                      }`}
-                    />
-                    <div className="text-sm">
-                      <p className="font-semibold text-slate-900 dark:text-white">
-                        {locale === "VI"
-                          ? "Chính sách đổi mật khẩu định kỳ 90 ngày"
-                          : "90-Day Password Rotation Policy"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                        {passwordAgeDays !== null
-                          ? locale === "VI"
-                            ? `Mật khẩu hiện tại đã sử dụng ${passwordAgeDays}/90 ngày. Không được trùng với 3 mật khẩu gần nhất.`
-                            : `Password age: ${passwordAgeDays}/90 days. Cannot reuse last 3 passwords.`
-                          : locale === "VI"
-                          ? "Tài khoản đăng nhập qua Google OAuth (có thể đặt mật khẩu bổ sung bên dưới)."
-                          : "Signed in via Google OAuth (you may set an optional password below)."}
-                      </p>
+                  {passwordExpired90d && (
+                    <div className="flex items-start gap-3 rounded-2xl border border-violet-500/40 bg-violet-500/10 p-4">
+                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-violet-500" />
+                      <div className="text-sm">
+                        <p className="font-semibold text-slate-900 dark:text-white">
+                          {locale === "VI"
+                            ? "Mật khẩu của bạn đã quá hạn 90 ngày"
+                            : "Your password has exceeded 90 days"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                          {locale === "VI"
+                            ? "Vui lòng cập nhật mật khẩu mới bên dưới để đảm bảo an toàn tài khoản."
+                            : "Please update your password below to keep your account secure."}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* 2FA Toggle Box */}
                   <div className="rounded-2xl border border-slate-200 p-5 dark:border-slate-800">
@@ -771,30 +864,137 @@ export default function SettingsPage() {
                 </div>
               )}
 
-              {/* TAB 4: EMAIL RE-ENGAGEMENT */}
+              {/* TAB 4: IN-APP ACTIVITY NOTIFICATIONS */}
               {tab === "notifications" && (
                 <div className="space-y-5">
-                  <h2 className="font-display text-xl font-bold">
-                    {locale === "VI" ? "Thông báo & Email nhắc tin nóng" : "Notifications & Hot News Email"}
-                  </h2>
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm text-slate-600 dark:text-slate-300">
-                      {locale === "VI" ? "Nhắc qua Email sau khi offline:" : "Email reminder after offline:"}
-                    </span>
-                    {[3, 7, 14].map((d) => (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-xl font-bold">
+                        {locale === "VI" ? "Thông báo hoạt động" : "Activity Notifications"}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {locale === "VI"
+                          ? "Lời mời kết bạn, bài viết được bạn bè tag và cập nhật tài khoản."
+                          : "Friend requests, tagged stories, and account updates."}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
-                        key={d}
                         type="button"
-                        onClick={() => updateReengageDays(d)}
-                        className={`rounded-full px-4 py-1.5 font-mono text-xs font-bold cursor-pointer ${
-                          reengageDays === d
+                        disabled={refreshingNotifs}
+                        onClick={() => loadNotifications(true)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3.5 text-xs font-semibold text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${refreshingNotifs ? "animate-spin" : ""}`} />
+                        <span>{locale === "VI" ? "Làm mới" : "Refresh"}</span>
+                      </button>
+                      {notifData.unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllNotifsRead}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-cyan-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-cyan-400 cursor-pointer"
+                        >
+                          <CheckCheck className="h-3.5 w-3.5" />
+                          <span>{locale === "VI" ? "Đọc tất cả" : "Mark all read"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {(
+                      [
+                        { id: "all", label: locale === "VI" ? "Tất cả" : "All" },
+                        {
+                          id: "unread",
+                          label:
+                            locale === "VI"
+                              ? `Chưa đọc (${notifData.unreadCount})`
+                              : `Unread (${notifData.unreadCount})`,
+                        },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setNotifFilter(f.id)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                          notifFilter === f.id
                             ? "bg-cyan-500 text-slate-950"
-                            : "border border-slate-300 dark:border-slate-700"
+                            : "border border-slate-300 text-slate-600 hover:border-cyan-400 dark:border-slate-700 dark:text-slate-300"
                         }`}
                       >
-                        {d} {locale === "VI" ? "ngày" : "days"}
+                        {f.label}
                       </button>
                     ))}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {(notifFilter === "unread"
+                      ? notifData.items.filter((n) => !n.isRead)
+                      : notifData.items
+                    ).map((item) => (
+                      <div
+                        key={item.id}
+                        className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border p-4 transition-colors ${
+                          item.isRead
+                            ? "border-slate-200 dark:border-slate-800"
+                            : "border-cyan-400/50 bg-cyan-500/10"
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            {!item.isRead && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-400" />
+                            )}
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                              {item.title}
+                            </p>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                            {item.body}
+                          </p>
+                          <p className="mt-1.5 font-mono text-[11px] text-slate-500">
+                            {new Date(item.createdAt).toLocaleString(locale === "VI" ? "vi-VN" : "en-US")}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          {!item.isRead && (
+                            <button
+                              type="button"
+                              onClick={() => markNotifRead(item.id)}
+                              className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:border-cyan-400 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                            >
+                              {locale === "VI" ? "Đã đọc" : "Mark read"}
+                            </button>
+                          )}
+                          {item.actionUrl && (
+                            <Link
+                              href={item.actionUrl}
+                              onClick={() => {
+                                if (!item.isRead) markNotifRead(item.id);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-3 py-1 text-xs font-semibold text-cyan-600 hover:bg-cyan-500/25 dark:text-cyan-300"
+                            >
+                              <span>{locale === "VI" ? "Mở" : "Open"}</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {(notifFilter === "unread"
+                      ? notifData.items.filter((n) => !n.isRead)
+                      : notifData.items
+                    ).length === 0 && (
+                      <p className="rounded-2xl border border-dashed border-slate-300 py-8 text-center text-xs text-slate-500 dark:border-slate-700">
+                        {locale === "VI"
+                          ? "Không có thông báo nào."
+                          : "No notifications to display."}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
