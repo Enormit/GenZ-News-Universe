@@ -86,13 +86,7 @@ export default function LoginPage() {
 
       await refreshAuth();
       const user = res.data?.user;
-      if (user?.role === "ADMIN") {
-        router.push("/admin");
-      } else if (!user?.onboardingCompleted) {
-        router.push("/onboarding");
-      } else {
-        router.push("/");
-      }
+      router.replace(user?.role === "ADMIN" ? "/admin" : "/");
     } catch {
       setError("Lỗi kết nối máy chủ.");
     } finally {
@@ -121,7 +115,7 @@ export default function LoginPage() {
       }
       await refreshAuth();
       const user = res.data?.user;
-      router.push(user?.onboardingCompleted ? "/" : "/onboarding");
+      router.replace(user?.role === "ADMIN" ? "/admin" : "/");
     } catch {
       setError("Lỗi kết nối máy chủ.");
     } finally {
@@ -144,7 +138,7 @@ export default function LoginPage() {
         return;
       }
       await refreshAuth();
-      router.push(demo === "admin" ? "/admin" : "/onboarding");
+      router.replace(demo === "admin" ? "/admin" : "/");
     } catch {
       setError("Lỗi kết nối máy chủ.");
     } finally {

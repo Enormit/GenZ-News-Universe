@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
 
     let userId: string | null = null;
     let role: "USER" | "ADMIN" = "USER";
-    let onboardingCompleted = false;
+    let isNewAccount = false;
 
     const [linked] = await db
       .select()
@@ -107,11 +107,13 @@ export async function GET(req: NextRequest) {
         }
         userId = existingUser.id;
         role = existingUser.role;
-        onboardingCompleted = existingUser.onboardingCompleted;
+        isNewAccount = false;
         await db
           .update(users)
           .set({
             lastActiveAt: new Date(),
+            onboardingCompleted: true,
+            updatedAt: new Date(),
             avatarUrl: existingUser.avatarUrl || profile.picture || null,
           })
           .where(eq(users.id, existingUser.id));
@@ -131,7 +133,17 @@ export async function GET(req: NextRequest) {
         }
         userId = byEmail.id;
         role = byEmail.role;
-        onboardingCompleted = byEmail.onboardingCompleted;
+        isNewAccount = false;
+        if (!byEmail.onboardingCompleted) {
+          await db
+            .update(users)
+            .set({
+              onboardingCompleted: true,
+              lastActiveAt: new Date(),
+              updatedAt: new Date(),
+            })
+            .where(eq(users.id, byEmail.id));
+        }
         await db
           .insert(oauthAccounts)
           .values({
@@ -171,12 +183,17 @@ export async function GET(req: NextRequest) {
 
         userId = created.id;
         role = created.role;
-        onboardingCompleted = false;
+        isNewAccount = true;
       }
     }
 
     const { token } = await createUserSession(userId, role, req);
-    const dest = onboardingCompleted ? `${baseUrl}/` : `${baseUrl}/onboarding`;
+    const dest =
+      role === "ADMIN"
+        ? `${baseUrl}/admin`
+        : isNewAccount
+        ? `${baseUrl}/onboarding`
+        : `${baseUrl}/`;
     const res = NextResponse.redirect(dest);
     res.cookies.set("gnu_oauth_state", "", {
       httpOnly: true,

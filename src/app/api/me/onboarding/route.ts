@@ -2,20 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/be/db";
-import { planets, storyClusters, userInteractions, userPlanets, users } from "@/be/db/schema";
+import { planets, userPlanets, users } from "@/be/db/schema";
 import { getCurrentAuth } from "@/be/services/auth";
 
-const swipeItemSchema = z.object({
-  storyId: z.string().uuid(),
-  planetSlug: z.string(),
-  action: z.enum(["SWIPE_RIGHT", "SWIPE_LEFT"]),
-});
-
-const onboardingSchema = z.object({
-  planetSlugs: z.array(z.string()).min(1, "Vui lòng chọn ít nhất 1 chủ đề"),
-  preferredTone: z.enum(["TLDR", "ELI5", "DEEP"]).default("TLDR"),
-  swipes: z.array(swipeItemSchema).max(10).optional(),
-});
+const onboardingSchema = z.union([
+  z.object({
+    skip: z.literal(true),
+  }),
+  z.object({
+    planetSlugs: z.array(z.string()).min(1, "Vui lòng chọn ít nhất 1 chủ đề"),
+    preferredTone: z.enum(["TLDR", "ELI5", "DEEP"]).default("TLDR"),
+  }),
+]);
 
 export async function POST(req: NextRequest) {
   const auth = await getCurrentAuth();
@@ -38,6 +36,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if ("skip" in parsed.data) {
+      await db
+        .update(users)
+        .set({
+          onboardingCompleted: true,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, auth.user.id));
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          onboardingCompleted: true,
+          skipped: true,
+        },
+      });
+    }
+
     const existingWeights = new Map<string, number>();
     const existingRows = await db
       .select({ slug: planets.slug, weight: userPlanets.weight })
@@ -56,41 +72,7 @@ export async function POST(req: NextRequest) {
 
     const computedWeights = new Map<string, number>();
     for (const p of planetRows) {
-      computedWeights.set(
-        p.slug,
-        parsed.data.swipes?.length ? 1.0 : existingWeights.get(p.slug) ?? 1.0
-      );
-    }
-
-    let interactionsRecorded = 0;
-    if (parsed.data.swipes && parsed.data.swipes.length > 0) {
-      for (const s of parsed.data.swipes) {
-        if (!computedWeights.has(s.planetSlug)) continue;
-        const current = computedWeights.get(s.planetSlug) ?? 1.0;
-        const delta = s.action === "SWIPE_RIGHT" ? 0.35 : -0.15;
-        const clamped = Math.round(Math.min(2.5, Math.max(0.4, current + delta)) * 100) / 100;
-        computedWeights.set(s.planetSlug, clamped);
-      }
-
-      const uniqueStoryIds = Array.from(new Set(parsed.data.swipes.map((s) => s.storyId)));
-      const validStories = await db
-        .select({ id: storyClusters.id })
-        .from(storyClusters)
-        .where(inArray(storyClusters.id, uniqueStoryIds));
-      const validSet = new Set(validStories.map((s) => s.id));
-
-      const rowsToInsert = parsed.data.swipes
-        .filter((s) => validSet.has(s.storyId))
-        .map((s) => ({
-          userId: auth.user.id,
-          clusterId: s.storyId,
-          action: s.action,
-        }));
-
-      if (rowsToInsert.length > 0) {
-        await db.insert(userInteractions).values(rowsToInsert);
-        interactionsRecorded = rowsToInsert.length;
-      }
+      computedWeights.set(p.slug, existingWeights.get(p.slug) ?? 1.0);
     }
 
     await db.delete(userPlanets).where(eq(userPlanets.userId, auth.user.id));
@@ -126,7 +108,6 @@ export async function POST(req: NextRequest) {
         planetWeights,
         preferredTone: parsed.data.preferredTone,
         onboardingCompleted: true,
-        interactionsRecorded,
       },
     });
   } catch (err) {

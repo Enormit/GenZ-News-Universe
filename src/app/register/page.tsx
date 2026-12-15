@@ -43,7 +43,7 @@ export default function RegisterPage() {
       }
 
       await refreshAuth();
-      router.push("/onboarding");
+      router.replace("/onboarding");
     } catch {
       setError("Lỗi kết nối máy chủ.");
     } finally {

@@ -34,7 +34,6 @@ export const dictionaries = {
     onboarding: {
       step1Title: "Chọn chủ đề bạn quan tâm",
       step2Title: "Chọn cách đọc tin mặc định",
-      step3Title: "Đánh giá nhanh 3 tin mẫu",
       next: "Tiếp tục",
     },
   },
@@ -71,7 +70,6 @@ export const dictionaries = {
     onboarding: {
       step1Title: "Choose your favorite topics",
       step2Title: "Pick your default reading style",
-      step3Title: "Rate 3 sample stories",
       next: "Continue",
     },
   },

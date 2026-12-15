@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
 
     await db
       .update(users)
-      .set({ lastActiveAt: new Date(), updatedAt: new Date() })
+      .set({ lastActiveAt: new Date(), onboardingCompleted: true, updatedAt: new Date() })
       .where(eq(users.id, userRow.id));
 
     const { token } = await createUserSession(userRow.id, userRow.role, req);
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
           email: userRow.email,
           role: userRow.role,
           displayName: userRow.displayName,
-          onboardingCompleted: userRow.onboardingCompleted,
+          onboardingCompleted: true,
         },
       },
     });
