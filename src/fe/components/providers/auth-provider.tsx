@@ -4,6 +4,12 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import type { AuthUserDTO } from "@/be/services/auth";
 import { clearUserScopedCache, invalidateCache } from "@/fe/lib/page-cache";
 
+interface EngagementUpdatePayload {
+  streakCount?: number;
+  readToday?: boolean;
+  updatedPlanet?: { slug: string; weight: number } | null;
+}
+
 interface AuthContextValue {
   user: AuthUserDTO | null;
   twoFaEnabled: boolean;
@@ -13,6 +19,7 @@ interface AuthContextValue {
   planetWeights: Record<string, number>;
   loading: boolean;
   refreshAuth: () => Promise<void>;
+  applyEngagementUpdate: (payload?: EngagementUpdatePayload) => void;
   logout: () => Promise<void>;
 }
 
@@ -72,6 +79,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshAuth();
   }, [refreshAuth]);
 
+  const applyEngagementUpdate = useCallback((payload?: EngagementUpdatePayload) => {
+    if (!payload) return;
+    if (typeof payload.streakCount === "number") {
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              streakCount: payload.streakCount!,
+              readToday: payload.readToday ?? prev.readToday,
+            }
+          : prev
+      );
+    }
+    if (payload.updatedPlanet?.slug && typeof payload.updatedPlanet.weight === "number") {
+      const { slug, weight } = payload.updatedPlanet;
+      setPlanetWeights((prev) => ({ ...prev, [slug]: weight }));
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     clearUserScopedCache(previousUserIdRef.current ?? undefined);
@@ -96,6 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         planetWeights,
         loading,
         refreshAuth,
+        applyEngagementUpdate,
         logout,
       }}
     >

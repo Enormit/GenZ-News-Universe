@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { getDb } from "@/be/db";
+import { storyChatMessages, storyClusters } from "@/be/db/schema";
+import { boostUserPlanetWeight, syncUserReadingStreak } from "@/be/services/analytics";
 import { getCurrentAuth } from "@/be/services/auth";
 import {
   acquireInFlightLock,
@@ -26,6 +30,8 @@ import {
 } from "@/be/services/data-service";
 import { chatAboutStoryWithGemini } from "@/be/services/gemini";
 import { checkRateLimit } from "@/be/services/redis";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const chatSchema = z.object({
   storyId: z.string().min(1),
@@ -268,6 +274,45 @@ export async function POST(req: NextRequest) {
 
       await setCachedChatAnswer(cacheKey, answer);
 
+      let updatedPlanet: { slug: string; weight: number } | null = null;
+      let streakCount: number | undefined;
+      let readToday: boolean | undefined;
+      const db = getDb();
+      if (db && UUID_RE.test(story.id)) {
+        try {
+          const [clusterRow] = await db
+            .select({ id: storyClusters.id, planetId: storyClusters.planetId })
+            .from(storyClusters)
+            .where(eq(storyClusters.id, story.id))
+            .limit(1);
+          if (clusterRow) {
+            await db.insert(storyChatMessages).values([
+              {
+                userId: auth.user.id,
+                clusterId: clusterRow.id,
+                role: "user",
+                content: question,
+              },
+              {
+                userId: auth.user.id,
+                clusterId: clusterRow.id,
+                role: "assistant",
+                content: answer,
+              },
+            ]);
+            const [boosted, streak] = await Promise.all([
+              boostUserPlanetWeight(auth.user.id, clusterRow.planetId, 0.1),
+              syncUserReadingStreak(auth.user.id, new Date(), { touchLastActive: true }),
+            ]);
+            updatedPlanet = boosted;
+            streakCount = streak.streakCount;
+            readToday = streak.readToday;
+          }
+        } catch {
+          // Non-blocking chat telemetry
+        }
+      }
+
       const nextUsed = usedToday + 1;
       return NextResponse.json({
         success: true,
@@ -278,6 +323,9 @@ export async function POST(req: NextRequest) {
           dailyLimit,
           remainingToday: Math.max(0, dailyLimit - nextUsed),
           cooldownSec: CHAT_COOLDOWN_SEC,
+          streakCount,
+          readToday,
+          updatedPlanet,
         },
       });
     } finally {

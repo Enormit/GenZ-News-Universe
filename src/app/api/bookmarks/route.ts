@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/be/db";
 import { bookmarks, storyClusters } from "@/be/db/schema";
+import { boostUserPlanetWeight, syncUserReadingStreak } from "@/be/services/analytics";
 import { getCurrentAuth } from "@/be/services/auth";
 
 const DEFAULT_COLLECTION = "Mặc định";
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
 
     const collectionName = normalizeCollectionName(parsed.data.collectionName);
     const [story] = await db
-      .select({ id: storyClusters.id })
+      .select({ id: storyClusters.id, planetId: storyClusters.planetId })
       .from(storyClusters)
       .where(eq(storyClusters.id, parsed.data.storyId))
       .limit(1);
@@ -131,6 +132,11 @@ export async function POST(req: NextRequest) {
       })
       .returning();
 
+    const [updatedPlanet, streak] = await Promise.all([
+      boostUserPlanetWeight(auth.user.id, story.planetId, 0.15),
+      syncUserReadingStreak(auth.user.id, new Date(), { touchLastActive: true }),
+    ]);
+
     return NextResponse.json({
       success: true,
       data: {
@@ -138,6 +144,9 @@ export async function POST(req: NextRequest) {
         storyId: saved.clusterId,
         collectionName: normalizeCollectionName(saved.collectionName),
         createdAt: new Date(saved.createdAt).toISOString(),
+        streakCount: streak.streakCount,
+        readToday: streak.readToday,
+        updatedPlanet,
       },
     });
   } catch (err) {

@@ -9,6 +9,7 @@ import {
   storyChatMessages,
   storyClusters,
   userInteractions,
+  userPlanets,
   users,
 } from "@/be/db/schema";
 import { getSources as getLocalSources, getStories as getLocalStories, getStoreSnapshot } from "./store";
@@ -159,6 +160,142 @@ export function computeNextStreak(
     return Math.max(1, currentStreak + 1);
   }
   return 1;
+}
+
+/**
+ * Computes consecutive daily reading streak in Vietnam timezone (UTC+7)
+ * from active day indices (each day = Math.floor((ts + VN_OFFSET_MS) / DAY_MS)).
+ */
+export function calculateReadingStreakFromDays(
+  activeDayIndices: Iterable<number>,
+  now: Date = new Date()
+): { streakCount: number; readToday: boolean } {
+  const todayIdx = Math.floor((now.getTime() + VN_OFFSET_MS) / DAY_MS);
+  const daySet = new Set<number>(activeDayIndices);
+  const readToday = daySet.has(todayIdx);
+
+  if (!readToday && !daySet.has(todayIdx - 1)) {
+    return { streakCount: 0, readToday: false };
+  }
+
+  let cursor = readToday ? todayIdx : todayIdx - 1;
+  let streakCount = 0;
+  while (daySet.has(cursor)) {
+    streakCount += 1;
+    cursor -= 1;
+  }
+
+  return { streakCount, readToday };
+}
+
+/**
+ * Synchronizes users.streakCount from real reading/engagement tables
+ * (user_interactions, bookmarks, story_chat_messages) without letting logins break streaks.
+ */
+export async function syncUserReadingStreak(
+  userId: string,
+  now: Date = new Date(),
+  opts?: { touchLastActive?: boolean; currentDbStreak?: number }
+): Promise<{ streakCount: number; readToday: boolean }> {
+  const db = getDb();
+  if (!db) {
+    return { streakCount: 0, readToday: false };
+  }
+
+  try {
+    const cutoffUtc = new Date(now.getTime() - 120 * DAY_MS);
+    const [interactionRows, bookmarkRows, chatRows] = await Promise.all([
+      db
+        .select({ createdAt: userInteractions.createdAt })
+        .from(userInteractions)
+        .where(and(eq(userInteractions.userId, userId), gte(userInteractions.createdAt, cutoffUtc))),
+      db
+        .select({ createdAt: bookmarks.createdAt })
+        .from(bookmarks)
+        .where(and(eq(bookmarks.userId, userId), gte(bookmarks.createdAt, cutoffUtc))),
+      db
+        .select({ createdAt: storyChatMessages.createdAt })
+        .from(storyChatMessages)
+        .where(
+          and(
+            eq(storyChatMessages.userId, userId),
+            eq(storyChatMessages.role, "user"),
+            gte(storyChatMessages.createdAt, cutoffUtc)
+          )
+        ),
+    ]);
+
+    const indices: number[] = [];
+    for (const r of interactionRows) {
+      indices.push(Math.floor((new Date(r.createdAt).getTime() + VN_OFFSET_MS) / DAY_MS));
+    }
+    for (const r of bookmarkRows) {
+      indices.push(Math.floor((new Date(r.createdAt).getTime() + VN_OFFSET_MS) / DAY_MS));
+    }
+    for (const r of chatRows) {
+      indices.push(Math.floor((new Date(r.createdAt).getTime() + VN_OFFSET_MS) / DAY_MS));
+    }
+
+    const result = calculateReadingStreakFromDays(indices, now);
+
+    if (opts?.touchLastActive) {
+      await db
+        .update(users)
+        .set({
+          streakCount: result.streakCount,
+          lastActiveAt: now,
+          updatedAt: now,
+        })
+        .where(eq(users.id, userId));
+    } else if (
+      typeof opts?.currentDbStreak !== "number" ||
+      result.streakCount !== opts.currentDbStreak
+    ) {
+      await db
+        .update(users)
+        .set({ streakCount: result.streakCount })
+        .where(eq(users.id, userId));
+    }
+
+    return result;
+  } catch {
+    return { streakCount: opts?.currentDbStreak ?? 0, readToday: false };
+  }
+}
+
+/**
+ * Adjusts user_planets.weight for a followed topic (clamped to [0.4, 2.5]).
+ */
+export async function boostUserPlanetWeight(
+  userId: string,
+  planetId: string,
+  delta: number
+): Promise<{ slug: string; weight: number } | null> {
+  const db = getDb();
+  if (!db) return null;
+
+  try {
+    const [row] = await db
+      .select({ slug: planets.slug, weight: userPlanets.weight })
+      .from(userPlanets)
+      .innerJoin(planets, eq(userPlanets.planetId, planets.id))
+      .where(and(eq(userPlanets.userId, userId), eq(userPlanets.planetId, planetId)))
+      .limit(1);
+
+    if (!row) return null;
+
+    const nextWeight =
+      Math.round(Math.min(2.5, Math.max(0.4, Number(row.weight) + delta)) * 100) / 100;
+
+    await db
+      .update(userPlanets)
+      .set({ weight: nextWeight })
+      .where(and(eq(userPlanets.userId, userId), eq(userPlanets.planetId, planetId)));
+
+    return { slug: row.slug, weight: nextWeight };
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchAdminAnalytics(): Promise<AdminAnalyticsDTO> {

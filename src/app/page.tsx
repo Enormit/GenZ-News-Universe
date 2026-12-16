@@ -73,7 +73,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 export default function HomePage() {
   const router = useRouter();
   const { locale, t } = useLocale();
-  const { user, planetSlugs, planetWeights, loading: authLoading } = useAuth();
+  const { user, planetSlugs, planetWeights, loading: authLoading, applyEngagementUpdate } = useAuth();
   const storiesCacheKey = user ? "stories:list:auth" : "stories:list:guest";
   const [stories, setStories] = useState<StoryPreview[]>(
     () =>
@@ -204,7 +204,11 @@ export default function HomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "VIEW" }),
       })
-        .then(() => invalidateCache("admin-analytics:"))
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success) applyEngagementUpdate(res.data);
+          invalidateCache("admin-analytics:");
+        })
         .catch(() => {});
     }, 600);
 
@@ -494,8 +498,15 @@ export default function HomePage() {
           body: JSON.stringify({ storyId, collectionName: DEFAULT_COLLECTION }),
         }).then((r) => r.json());
         if (res?.success && res.data) {
+          applyEngagementUpdate(res.data);
+          invalidateCache("admin-analytics:");
+          const savedEntry: BookmarkEntry = {
+            storyId: res.data.storyId,
+            collectionName: res.data.collectionName,
+            createdAt: res.data.createdAt,
+          };
           setBookmarkItems((prev) => {
-            const next = [res.data, ...prev.filter((item) => item.storyId !== storyId)];
+            const next = [savedEntry, ...prev.filter((item) => item.storyId !== storyId)];
             setCachedValue(`bookmarks:${user.id}`, next);
             return next;
           });
@@ -560,6 +571,8 @@ export default function HomePage() {
       }).then((r) => r.json());
 
       if (res?.success) {
+        applyEngagementUpdate(res.data);
+        invalidateCache("admin-analytics:");
         setChatAnswer(res.data.answer);
         setChatCached(Boolean(res.data?.cached));
         if (typeof res.data?.remainingToday === "number") {
@@ -655,7 +668,11 @@ export default function HomePage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "SHARE" }),
     })
-      .then(() => invalidateCache("admin-analytics:"))
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success) applyEngagementUpdate(res.data);
+        invalidateCache("admin-analytics:");
+      })
       .catch(() => {});
   };
 

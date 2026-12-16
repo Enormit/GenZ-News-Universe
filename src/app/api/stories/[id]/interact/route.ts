@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq, gte } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/be/db";
-import { storyClusters, userInteractions, userPlanets, users } from "@/be/db/schema";
-import { computeNextStreak, getStartOfVnDayUtc } from "@/be/services/analytics";
+import { storyClusters, userInteractions } from "@/be/db/schema";
+import {
+  boostUserPlanetWeight,
+  getStartOfVnDayUtc,
+  syncUserReadingStreak,
+} from "@/be/services/analytics";
 import { getCurrentAuth } from "@/be/services/auth";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -13,7 +17,7 @@ const interactSchema = z.object({
 });
 
 const WEIGHT_DELTA: Record<"VIEW" | "LIKE" | "DISLIKE" | "SHARE", number> = {
-  VIEW: 0.03,
+  VIEW: 0.04,
   LIKE: 0.12,
   SHARE: 0.12,
   DISLIKE: -0.1,
@@ -74,6 +78,7 @@ export async function POST(
       )
       .limit(1);
 
+    let updatedPlanet: { slug: string; weight: number } | null = null;
     if (!existingToday) {
       await db.insert(userInteractions).values({
         userId: auth.user.id,
@@ -81,60 +86,24 @@ export async function POST(
         action: parsed.data.action,
       });
 
-      const [userPlanetRow] = await db
-        .select({ weight: userPlanets.weight })
-        .from(userPlanets)
-        .where(
-          and(
-            eq(userPlanets.userId, auth.user.id),
-            eq(userPlanets.planetId, story.planetId)
-          )
-        )
-        .limit(1);
-
-      if (userPlanetRow) {
-        const delta = WEIGHT_DELTA[parsed.data.action];
-        const nextWeight =
-          Math.round(Math.min(2.5, Math.max(0.4, Number(userPlanetRow.weight) + delta)) * 100) /
-          100;
-        await db
-          .update(userPlanets)
-          .set({ weight: nextWeight })
-          .where(
-            and(
-              eq(userPlanets.userId, auth.user.id),
-              eq(userPlanets.planetId, story.planetId)
-            )
-          );
-      }
+      updatedPlanet = await boostUserPlanetWeight(
+        auth.user.id,
+        story.planetId,
+        WEIGHT_DELTA[parsed.data.action]
+      );
     }
 
-    const [userRow] = await db
-      .select({ lastActiveAt: users.lastActiveAt, streakCount: users.streakCount })
-      .from(users)
-      .where(eq(users.id, auth.user.id))
-      .limit(1);
-
-    const nextStreak = computeNextStreak(
-      userRow?.lastActiveAt ? new Date(userRow.lastActiveAt) : null,
-      userRow?.streakCount ?? 0,
-      now
-    );
-
-    await db
-      .update(users)
-      .set({
-        lastActiveAt: now,
-        streakCount: nextStreak,
-        updatedAt: now,
-      })
-      .where(eq(users.id, auth.user.id));
+    const streak = await syncUserReadingStreak(auth.user.id, now, {
+      touchLastActive: true,
+    });
 
     return NextResponse.json({
       success: true,
       data: {
         recorded: !existingToday,
-        streakCount: nextStreak,
+        streakCount: streak.streakCount,
+        readToday: streak.readToday,
+        updatedPlanet,
       },
     });
   } catch (err) {

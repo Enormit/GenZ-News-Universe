@@ -6,6 +6,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { getDb } from "@/be/db";
 import { planets, user2fa, userPlanets, userSessions, users } from "@/be/db/schema";
 import { addActiveSession, isSessionActive } from "./redis";
+import { syncUserReadingStreak } from "./analytics";
 
 export const SESSION_COOKIE_NAME = "gnu_session";
 const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 7; // 7 days
@@ -202,6 +203,7 @@ export interface AuthUserDTO {
   onboardingCompleted: boolean;
   preferredTone: "TLDR" | "ELI5" | "DEEP";
   streakCount: number;
+  readToday: boolean;
   emailReengageDays: number;
   hasPassword: boolean;
 }
@@ -253,17 +255,22 @@ export async function getCurrentAuth(): Promise<AuthContext | null> {
 
   if (!userRow || userRow.isBanned) return null;
 
-  const [twoFaRow] = await db
-    .select({ isEnabled: user2fa.isEnabled })
-    .from(user2fa)
-    .where(eq(user2fa.userId, userRow.id))
-    .limit(1);
-
-  const userPlanetRows = await db
-    .select({ slug: planets.slug, weight: userPlanets.weight })
-    .from(userPlanets)
-    .innerJoin(planets, eq(userPlanets.planetId, planets.id))
-    .where(eq(userPlanets.userId, userRow.id));
+  const [[twoFaRow], userPlanetRows, liveStreak] = await Promise.all([
+    db
+      .select({ isEnabled: user2fa.isEnabled })
+      .from(user2fa)
+      .where(eq(user2fa.userId, userRow.id))
+      .limit(1),
+    db
+      .select({ slug: planets.slug, weight: userPlanets.weight })
+      .from(userPlanets)
+      .innerJoin(planets, eq(userPlanets.planetId, planets.id))
+      .where(eq(userPlanets.userId, userRow.id)),
+    syncUserReadingStreak(userRow.id, new Date(), {
+      touchLastActive: false,
+      currentDbStreak: userRow.streakCount,
+    }),
+  ]);
 
   userPlanetRows.sort((a, b) => Number(b.weight) - Number(a.weight));
   const planetWeights: Record<string, number> = {};
@@ -295,7 +302,8 @@ export async function getCurrentAuth(): Promise<AuthContext | null> {
       preferredLocale: userRow.preferredLocale,
       onboardingCompleted: userRow.onboardingCompleted,
       preferredTone: userRow.preferredTone,
-      streakCount: userRow.streakCount,
+      streakCount: liveStreak.streakCount,
+      readToday: liveStreak.readToday,
       emailReengageDays: userRow.emailReengageDays,
       hasPassword: Boolean(userRow.passwordHash),
     },
