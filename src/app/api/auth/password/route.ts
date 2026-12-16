@@ -4,7 +4,7 @@ import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/be/db";
 import { passwordHistory, userSessions, users } from "@/be/db/schema";
-import { getCurrentAuth } from "@/be/services/auth";
+import { getCurrentAuth, pushSecurityNotification } from "@/be/services/auth";
 import { revokeOtherActiveSessions } from "@/be/services/redis";
 
 const changePasswordSchema = z.object({
@@ -86,6 +86,13 @@ export async function PATCH(req: NextRequest) {
     await db.insert(passwordHistory).values({
       userId: auth.user.id,
       passwordHash: nextHash,
+    });
+
+    await pushSecurityNotification({
+      userId: auth.user.id,
+      title: "Mật khẩu đã được cập nhật",
+      body: "Mật khẩu tài khoản của bạn vừa được thay đổi thành công.",
+      actionUrl: "/settings?tab=security",
     });
 
     if (logoutOthers) {

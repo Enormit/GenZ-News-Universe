@@ -18,6 +18,7 @@ import {
   CheckCheck,
   RefreshCw,
   ExternalLink,
+  Trash2,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
@@ -169,6 +170,7 @@ export default function SettingsPage() {
       );
       if (data) {
         setNotifData(data);
+        setCachedValue(`notifications:ts:${user.id}`, Date.now());
         window.dispatchEvent(new Event("gnu:notifications-updated"));
       }
     } finally {
@@ -234,6 +236,7 @@ export default function SettingsPage() {
       setQrDataUrl(null);
       setOtpInput("");
       await refreshAuth();
+      loadNotifications(true).catch(() => {});
       setStatusMsg({ ok: true, text: locale === "VI" ? "Đã bật 2FA!" : "2FA enabled!" });
     } else {
       setStatusMsg({ ok: false, text: res?.error || "Invalid OTP" });
@@ -247,6 +250,7 @@ export default function SettingsPage() {
       setQrDataUrl(null);
       setBackupCodes([]);
       await refreshAuth();
+      loadNotifications(true).catch(() => {});
       setStatusMsg({ ok: true, text: locale === "VI" ? "Đã tắt 2FA." : "2FA disabled." });
     }
   };
@@ -270,6 +274,7 @@ export default function SettingsPage() {
         invalidateCache(`sessions:${user.id}`);
       }
       await refreshAuth();
+      loadNotifications(true).catch(() => {});
       setStatusMsg({
         ok: true,
         text: locale === "VI" ? "Đã đổi mật khẩu thành công!" : "Password updated!",
@@ -322,6 +327,36 @@ export default function SettingsPage() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ markAll: true }),
+    }).catch(() => {});
+  };
+
+  const deleteNotif = (id: string) => {
+    if (!user) return;
+    const target = notifData.items.find((n) => n.id === id);
+    const next: NotificationPayload = {
+      items: notifData.items.filter((n) => n.id !== id),
+      unreadCount:
+        target && !target.isRead ? Math.max(0, notifData.unreadCount - 1) : notifData.unreadCount,
+    };
+    setNotifData(next);
+    setCachedValue(`notifications:${user.id}`, next);
+    window.dispatchEvent(new Event("gnu:notifications-updated"));
+    fetch(`/api/notifications?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }).catch(() => {});
+  };
+
+  const clearReadNotifs = () => {
+    if (!user) return;
+    const next: NotificationPayload = {
+      items: notifData.items.filter((n) => !n.isRead),
+      unreadCount: notifData.unreadCount,
+    };
+    setNotifData(next);
+    setCachedValue(`notifications:${user.id}`, next);
+    window.dispatchEvent(new Event("gnu:notifications-updated"));
+    fetch("/api/notifications?mode=read", {
+      method: "DELETE",
     }).catch(() => {});
   };
 
@@ -889,6 +924,16 @@ export default function SettingsPage() {
                         <RefreshCw className={`h-3.5 w-3.5 ${refreshingNotifs ? "animate-spin" : ""}`} />
                         <span>{locale === "VI" ? "Làm mới" : "Refresh"}</span>
                       </button>
+                      {notifData.items.some((n) => n.isRead) && (
+                        <button
+                          type="button"
+                          onClick={clearReadNotifs}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-300 px-3.5 text-xs font-semibold text-slate-600 hover:border-violet-400 hover:text-violet-400 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>{locale === "VI" ? "Xóa đã đọc" : "Clear read"}</span>
+                        </button>
+                      )}
                       {notifData.unreadCount > 0 && (
                         <button
                           type="button"
@@ -982,6 +1027,14 @@ export default function SettingsPage() {
                               <ExternalLink className="h-3 w-3" />
                             </Link>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => deleteNotif(item.id)}
+                            aria-label={locale === "VI" ? "Xóa thông báo" : "Delete notification"}
+                            className="rounded-full p-1.5 text-slate-400 hover:bg-violet-500/10 hover:text-violet-400 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
                     ))}

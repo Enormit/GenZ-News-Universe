@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { getDb } from "@/be/db";
-import { planets, user2fa, userPlanets, userSessions, users } from "@/be/db/schema";
+import { notifications, planets, user2fa, userPlanets, userSessions, users } from "@/be/db/schema";
 import { addActiveSession, isSessionActive } from "./redis";
 import { syncUserReadingStreak } from "./analytics";
 
@@ -151,6 +151,28 @@ export function clearSessionCookie(res: NextResponse): void {
   });
 }
 
+export async function pushSecurityNotification(input: {
+  userId: string;
+  title: string;
+  body: string;
+  actionUrl?: string;
+}): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+
+  try {
+    await db.insert(notifications).values({
+      userId: input.userId,
+      type: "SECURITY_ALERT",
+      title: input.title,
+      body: input.body,
+      actionUrl: input.actionUrl ?? "/settings?tab=security",
+    });
+  } catch {
+    // Non-blocking notification
+  }
+}
+
 export async function createUserSession(
   userId: string,
   role: "USER" | "ADMIN",
@@ -162,6 +184,12 @@ export async function createUserSession(
   }
 
   const device = parseDeviceInfo(req);
+  const priorSessions = await db
+    .select({ deviceName: userSessions.deviceName })
+    .from(userSessions)
+    .where(eq(userSessions.userId, userId))
+    .limit(20);
+
   const rawRefresh = crypto.randomBytes(32).toString("hex");
   const refreshHash = crypto.createHash("sha256").update(rawRefresh).digest("hex");
   const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SEC * 1000);
@@ -179,6 +207,18 @@ export async function createUserSession(
       expiresAt,
     })
     .returning({ id: userSessions.id });
+
+  if (
+    priorSessions.length > 0 &&
+    !priorSessions.some((s) => s.deviceName === device.deviceName)
+  ) {
+    await pushSecurityNotification({
+      userId,
+      title: "Đăng nhập từ thiết bị mới",
+      body: `Phát hiện đăng nhập mới trên ${device.deviceName} (IP ${device.ipAddress}).`,
+      actionUrl: "/settings?tab=devices",
+    });
+  }
 
   await addActiveSession(userId, session.id);
   const token = await signSessionJwt({

@@ -128,3 +128,47 @@ export async function PATCH(req: NextRequest) {
     );
   }
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function DELETE(req: NextRequest) {
+  const auth = await getCurrentAuth();
+  if (!auth) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  const db = getDb();
+  if (!db) {
+    return NextResponse.json({ success: false, error: "Database unavailable" }, { status: 503 });
+  }
+
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    const mode = searchParams.get("mode");
+
+    if (id && UUID_RE.test(id)) {
+      await db
+        .delete(notifications)
+        .where(and(eq(notifications.id, id), eq(notifications.userId, auth.user.id)));
+      return NextResponse.json({ success: true });
+    }
+
+    if (mode === "read") {
+      await db
+        .delete(notifications)
+        .where(and(eq(notifications.userId, auth.user.id), eq(notifications.isRead, true)));
+      return NextResponse.json({ success: true });
+    }
+
+    return NextResponse.json(
+      { success: false, error: "Invalid delete parameters" },
+      { status: 400 }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      { success: false, error: err instanceof Error ? err.message : "Failed to delete notifications" },
+      { status: 500 }
+    );
+  }
+}

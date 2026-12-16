@@ -20,6 +20,9 @@ import {
   ArrowUpRight,
   Bell,
   CheckCheck,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
 } from "lucide-react";
 import { useLocale } from "@/fe/components/providers/locale-provider";
 import { useTheme } from "@/fe/components/providers/theme-provider";
@@ -41,6 +44,39 @@ interface NavbarNotificationItem {
 interface NotificationCachePayload {
   items: NavbarNotificationItem[];
   unreadCount: number;
+}
+
+const NOTIF_COOLDOWN_MS = 60_000;
+
+function formatRelativeNotifTime(iso: string, locale: "VI" | "EN"): string {
+  const diffMin = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (diffMin < 60) return locale === "VI" ? `${diffMin}p trước` : `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return locale === "VI" ? `${diffHours}g trước` : `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  return locale === "VI" ? `${diffDays}d trước` : `${diffDays}d ago`;
+}
+
+function renderNotifTypeIcon(type: string) {
+  if (type === "SECURITY_ALERT" || type === "PASSWORD_90D") {
+    return (
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-400">
+        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+  if (type === "STORY_TAG") {
+    return (
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-400">
+        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+      </span>
+    );
+  }
+  return (
+    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-400">
+      <Users className="h-3.5 w-3.5" aria-hidden="true" />
+    </span>
+  );
 }
 
 export function Navbar() {
@@ -70,27 +106,49 @@ export function Navbar() {
     }
 
     const cacheKey = `notifications:${user.id}`;
+    const tsKey = `notifications:ts:${user.id}`;
     const syncFromCache = () => {
       const cached = getCachedValue<NotificationCachePayload>(cacheKey);
       if (cached) setNotifState(cached);
+    };
+
+    const refreshIfStale = (force = false) => {
+      const lastTs = getCachedValue<number>(tsKey) ?? 0;
+      if (!force && Date.now() - lastTs < NOTIF_COOLDOWN_MS) return;
+      setCachedValue(tsKey, Date.now());
+      fetchWithPageCache<NotificationCachePayload>(
+        cacheKey,
+        async () => {
+          const res = await fetch("/api/notifications").then((r) => r.json());
+          return res?.success && res.data ? res.data : undefined;
+        },
+        { force: true }
+      )
+        .then((data) => {
+          if (data) setNotifState(data);
+        })
+        .catch(() => {});
     };
 
     const cached = getCachedValue<NotificationCachePayload>(cacheKey);
     if (cached) {
       setNotifState(cached);
     } else {
-      fetchWithPageCache<NotificationCachePayload>(cacheKey, async () => {
-        const res = await fetch("/api/notifications").then((r) => r.json());
-        return res?.success && res.data ? res.data : undefined;
-      })
-        .then((data) => {
-          if (data) setNotifState(data);
-        })
-        .catch(() => {});
+      refreshIfStale(true);
     }
 
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        refreshIfStale(false);
+      }
+    };
+
     window.addEventListener("gnu:notifications-updated", syncFromCache);
-    return () => window.removeEventListener("gnu:notifications-updated", syncFromCache);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("gnu:notifications-updated", syncFromCache);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [user]);
 
   useEffect(() => {
@@ -117,6 +175,37 @@ export function Navbar() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ markAll: true }),
+    }).catch(() => {});
+  };
+
+  const deleteNotificationItem = (id: string) => {
+    if (!user) return;
+    const target = notifState.items.find((n) => n.id === id);
+    const nextItems = notifState.items.filter((n) => n.id !== id);
+    const next: NotificationCachePayload = {
+      items: nextItems,
+      unreadCount: target && !target.isRead ? Math.max(0, notifState.unreadCount - 1) : notifState.unreadCount,
+    };
+    setNotifState(next);
+    setCachedValue(`notifications:${user.id}`, next);
+    window.dispatchEvent(new Event("gnu:notifications-updated"));
+    fetch(`/api/notifications?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }).catch(() => {});
+  };
+
+  const clearReadNotifications = () => {
+    if (!user) return;
+    const nextItems = notifState.items.filter((n) => !n.isRead);
+    const next: NotificationCachePayload = {
+      items: nextItems,
+      unreadCount: notifState.unreadCount,
+    };
+    setNotifState(next);
+    setCachedValue(`notifications:${user.id}`, next);
+    window.dispatchEvent(new Event("gnu:notifications-updated"));
+    fetch("/api/notifications?mode=read", {
+      method: "DELETE",
     }).catch(() => {});
   };
 
@@ -238,13 +327,30 @@ export function Navbar() {
               <span className="hidden lg:inline">Ctrl K</span>
             </button>
 
-            <div
-              className="hidden items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-cyan-700 dark:text-cyan-300 xl:flex"
-              title="Light-Streak"
-            >
-              <Flame className="h-3.5 w-3.5 text-cyan-500" aria-hidden="true" />
-              <span>{user ? `${user.streakCount}d` : "5d"}</span>
-            </div>
+            {user && (
+              <div
+                className={`hidden items-center gap-1 rounded-full border px-2.5 py-1.5 font-mono text-[11px] font-bold sm:flex ${
+                  user.readToday
+                    ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                    : "border-slate-300 bg-slate-100/80 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                }`}
+                title={
+                  locale === "VI"
+                    ? user.readToday
+                      ? `Đã giữ chuỗi hôm nay · ${user.streakCount} ngày liên tiếp`
+                      : `Đọc 1 bài hôm nay để giữ chuỗi (${user.streakCount} ngày)`
+                    : user.readToday
+                    ? `Streak active today · ${user.streakCount} day streak`
+                    : `Read 1 story today to keep your ${user.streakCount}d streak`
+                }
+              >
+                <Flame
+                  className={`h-3.5 w-3.5 ${user.readToday ? "text-cyan-400" : "text-slate-400"}`}
+                  aria-hidden="true"
+                />
+                <span>{user.streakCount}d</span>
+              </div>
+            )}
 
             <button
               type="button"
@@ -274,7 +380,29 @@ export function Navbar() {
                 <div ref={notifRef} className="relative">
                   <button
                     type="button"
-                    onClick={() => setNotifOpen((prev) => !prev)}
+                    onClick={() => {
+                      const nextOpen = !notifOpen;
+                      setNotifOpen(nextOpen);
+                      if (nextOpen && user) {
+                        const tsKey = `notifications:ts:${user.id}`;
+                        const lastTs = getCachedValue<number>(tsKey) ?? 0;
+                        if (Date.now() - lastTs >= NOTIF_COOLDOWN_MS) {
+                          setCachedValue(tsKey, Date.now());
+                          fetchWithPageCache<NotificationCachePayload>(
+                            `notifications:${user.id}`,
+                            async () => {
+                              const res = await fetch("/api/notifications").then((r) => r.json());
+                              return res?.success && res.data ? res.data : undefined;
+                            },
+                            { force: true }
+                          )
+                            .then((data) => {
+                              if (data) setNotifState(data);
+                            })
+                            .catch(() => {});
+                        }
+                      }
+                    }}
                     aria-label={locale === "VI" ? "Thông báo" : "Notifications"}
                     className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:border-cyan-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
                   >
@@ -292,16 +420,27 @@ export function Navbar() {
                         <span className="font-display text-sm font-bold text-slate-900 dark:text-white">
                           {locale === "VI" ? "Thông báo" : "Notifications"}
                         </span>
-                        {notifState.unreadCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={markAllNotificationsRead}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-600 hover:underline dark:text-cyan-400 cursor-pointer"
-                          >
-                            <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{locale === "VI" ? "Đọc tất cả" : "Mark all read"}</span>
-                          </button>
-                        )}
+                        <div className="flex items-center gap-2.5">
+                          {notifState.items.some((n) => n.isRead) && (
+                            <button
+                              type="button"
+                              onClick={clearReadNotifications}
+                              className="text-xs font-medium text-slate-500 hover:text-violet-400 cursor-pointer"
+                            >
+                              {locale === "VI" ? "Xóa đã đọc" : "Clear read"}
+                            </button>
+                          )}
+                          {notifState.unreadCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={markAllNotificationsRead}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-600 hover:underline dark:text-cyan-400 cursor-pointer"
+                            >
+                              <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{locale === "VI" ? "Đọc tất cả" : "Mark all read"}</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="max-h-80 divide-y divide-slate-200/70 overflow-y-auto dark:divide-slate-800/80">
@@ -311,28 +450,41 @@ export function Navbar() {
                           </p>
                         ) : (
                           notifState.items.slice(0, 8).map((item) => (
-                            <button
+                            <div
                               key={item.id}
-                              type="button"
-                              onClick={() => openNotificationItem(item)}
-                              className={`flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors hover:bg-cyan-500/10 cursor-pointer ${
+                              className={`flex items-start gap-2 px-3 py-2.5 transition-colors hover:bg-cyan-500/10 ${
                                 !item.isRead ? "bg-cyan-500/5" : ""
                               }`}
                             >
-                              <span
-                                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                                  item.isRead ? "bg-transparent" : "bg-cyan-400"
-                                }`}
-                              />
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
-                                  {item.title}
-                                </p>
-                                <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-400">
-                                  {item.body}
-                                </p>
-                              </div>
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => openNotificationItem(item)}
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left cursor-pointer"
+                              >
+                                {renderNotifTypeIcon(item.type)}
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                                      {item.title}
+                                    </p>
+                                    <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                                      {formatRelativeNotifTime(item.createdAt, locale)}
+                                    </span>
+                                  </div>
+                                  <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-400">
+                                    {item.body}
+                                  </p>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteNotificationItem(item.id)}
+                                aria-label={locale === "VI" ? "Xóa thông báo" : "Delete notification"}
+                                className="mt-1 shrink-0 rounded-full p-1 text-slate-400 hover:bg-violet-500/10 hover:text-violet-400 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
                           ))
                         )}
                       </div>

@@ -9,6 +9,7 @@ import {
   attachSessionCookie,
   createUserSession,
   getCurrentAuth,
+  pushSecurityNotification,
   verifyTemp2faToken,
 } from "@/be/services/auth";
 import { decryptSecret } from "@/be/services/crypto";
@@ -96,6 +97,13 @@ export async function POST(req: NextRequest) {
           backupCodesHash: updatedBackupHashes,
         })
         .where(eq(user2fa.userId, targetUserId));
+
+      await pushSecurityNotification({
+        userId: targetUserId,
+        title: "Đã bật xác thực 2 lớp (2FA)",
+        body: "Tài khoản của bạn hiện được bảo vệ bằng mã TOTP 2 lớp.",
+        actionUrl: "/settings?tab=security",
+      });
 
       return NextResponse.json({ success: true, data: { enabled: true } });
     }
