@@ -889,11 +889,11 @@ export default function HomePage() {
                   <span>
                     {selectedPlanet === "saved"
                       ? locale === "VI"
-                        ? `Tin đã lưu (${filteredStories.length})`
-                        : `Saved Stories (${filteredStories.length})`
+                        ? "Tin đã lưu"
+                        : "Saved Stories"
                       : locale === "VI"
-                      ? `Tin mới nhất (${filteredStories.length})`
-                      : `Latest News (${filteredStories.length})`}
+                      ? "Tin mới nhất"
+                      : "Latest News"}
                   </span>
                 </h2>
                 {selectedPlanet !== "all" && (
