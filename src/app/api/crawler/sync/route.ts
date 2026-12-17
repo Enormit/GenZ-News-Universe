@@ -10,7 +10,11 @@ import {
   updateStoryTranslations,
 } from "@/be/services/data-service";
 import { isUrlSeen, markUrlSeen } from "@/be/services/redis";
-import { inferTopicFallback, summarizeArticleWithGemini } from "@/be/services/gemini";
+import {
+  inferTopicFallback,
+  isPromotionalOrDealArticle,
+  summarizeArticleWithGemini,
+} from "@/be/services/gemini";
 import { removeVietnameseAccents } from "@/shared/search-normalizer";
 import { StoryPreview } from "@/shared/mock-data";
 
@@ -66,6 +70,7 @@ export async function POST() {
   const { key: hasGeminiKey } = await fetchActiveGeminiKey();
 
   const pendingArticles: PendingArticle[] = [];
+  let adsFilteredCount = 0;
 
   // Step A: Fetch all active RSS feeds in parallel & deduplicate URLs
   const updatedSources = await Promise.all(
@@ -86,6 +91,10 @@ export async function POST() {
           await markUrlSeen(urlHash);
 
           const rawSnippet = stripHtml(item.contentSnippet || item.content || item.summary || title);
+          if (isPromotionalOrDealArticle({ title, snippet: rawSnippet, url: link })) {
+            adsFilteredCount += 1;
+            continue;
+          }
           const extractedImg =
             (item.enclosure?.url as string | undefined) ||
             extractImageFromHtml(item.content) ||
@@ -136,9 +145,24 @@ export async function POST() {
             })
           : null;
 
+        if (aiSummary?.isAdvertisement) {
+          adsFilteredCount += 1;
+          return null;
+        }
+
         if (aiSummary) aiSummarizedCount += 1;
 
         const finalTitleVi = aiSummary?.titleVi || art.title;
+        if (
+          isPromotionalOrDealArticle({
+            title: finalTitleVi,
+            snippet: aiSummary?.eli5Vi || art.rawSnippet,
+            url: art.link,
+          })
+        ) {
+          adsFilteredCount += 1;
+          return null;
+        }
         const resolvedPlanet =
           aiSummary?.planetSlug ||
           inferTopicFallback(finalTitleVi, art.rawSnippet, art.planetSlug);
@@ -178,7 +202,11 @@ export async function POST() {
         return { story, sourceId: art.sourceId };
       })
     );
-    createdEntries.push(...batchResults);
+    createdEntries.push(
+      ...batchResults.filter(
+        (entry): entry is { story: StoryPreview; sourceId: string } => entry !== null
+      )
+    );
 
     if (hasGeminiKey && i + 2 < pendingArticles.length) {
       await new Promise((r) => setTimeout(r, 300));
@@ -256,6 +284,7 @@ export async function POST() {
       sourcesScanned: activeSources.length,
       newStoriesAdded: createdEntries.length,
       aiSummarizedCount,
+      adsFilteredCount,
       repairedCount,
       usedGemini: Boolean(hasGeminiKey),
       sources: updatedSources,

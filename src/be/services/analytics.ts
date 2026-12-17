@@ -101,6 +101,54 @@ export interface AdminAnalyticsDTO {
   topStories: TopStoryItem[];
 }
 
+export type PeakHourSlot = "MORNING" | "MIDDAY" | "EVENING" | "NIGHT" | "NEW";
+
+export interface UserWeeklyActivityPoint {
+  date: string;
+  day: string;
+  reads: number;
+  bookmarks: number;
+  aiChats: number;
+  shares: number;
+  totalSignals: number;
+  active: boolean;
+}
+
+export interface UserTopicAffinityItem {
+  slug: string;
+  nameVi: string;
+  nameEn: string;
+  colorHex: string;
+  readCount: number;
+  bookmarkCount: number;
+  weight: number;
+  affinityPct: number;
+}
+
+export interface UserReadingHabitsDTO {
+  generatedAt: string;
+  streakCount: number;
+  readToday: boolean;
+  activeDays7d: number;
+  totalReads: number;
+  reads7d: number;
+  totalBookmarks: number;
+  totalShares: number;
+  totalAiChats: number;
+  preferredTone: "TLDR" | "ELI5" | "DEEP";
+  memberSince: string | null;
+  peakHourSlot: PeakHourSlot;
+  peakHourVn: number | null;
+  slotCounts: {
+    morning: number;
+    midday: number;
+    evening: number;
+    night: number;
+  };
+  weeklyActivity: UserWeeklyActivityPoint[];
+  topTopics: UserTopicAffinityItem[];
+}
+
 export function getVnDateKey(date: Date): string {
   const vn = new Date(date.getTime() + VN_OFFSET_MS);
   const y = vn.getUTCFullYear();
@@ -651,5 +699,280 @@ export async function fetchAdminAnalytics(): Promise<AdminAnalyticsDTO> {
     dailySeries: window7d.map((b) => seriesMap.get(b.dateKey)!),
     topicBreakdown,
     topStories,
+  };
+}
+
+export async function fetchUserReadingHabits(userId: string): Promise<UserReadingHabitsDTO> {
+  const now = new Date();
+  const window7d = buildVnLast7DaysWindow(now);
+  const startOf7dUtc = window7d[0].startUtc;
+
+  const emptyWeekly: UserWeeklyActivityPoint[] = window7d.map((b) => ({
+    date: b.dateKey,
+    day: b.label,
+    reads: 0,
+    bookmarks: 0,
+    aiChats: 0,
+    shares: 0,
+    totalSignals: 0,
+    active: false,
+  }));
+
+  const db = getDb();
+  if (!db) {
+    return {
+      generatedAt: now.toISOString(),
+      streakCount: 0,
+      readToday: false,
+      activeDays7d: 0,
+      totalReads: 0,
+      reads7d: 0,
+      totalBookmarks: 0,
+      totalShares: 0,
+      totalAiChats: 0,
+      preferredTone: "TLDR",
+      memberSince: null,
+      peakHourSlot: "NEW",
+      peakHourVn: null,
+      slotCounts: { morning: 0, midday: 0, evening: 0, night: 0 },
+      weeklyActivity: emptyWeekly,
+      topTopics: [],
+    };
+  }
+
+  const [
+    [userRow],
+    streak,
+    interactionRows,
+    bookmarkRows,
+    chatRows,
+    followedPlanets,
+  ] = await Promise.all([
+    db
+      .select({
+        preferredTone: users.preferredTone,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1),
+    syncUserReadingStreak(userId, now, { touchLastActive: false }),
+    db
+      .select({
+        action: userInteractions.action,
+        createdAt: userInteractions.createdAt,
+        planetSlug: planets.slug,
+        planetNameVi: planets.nameVi,
+        planetNameEn: planets.nameEn,
+        colorHex: planets.colorHex,
+      })
+      .from(userInteractions)
+      .innerJoin(storyClusters, eq(userInteractions.clusterId, storyClusters.id))
+      .innerJoin(planets, eq(storyClusters.planetId, planets.id))
+      .where(eq(userInteractions.userId, userId)),
+    db
+      .select({
+        createdAt: bookmarks.createdAt,
+        planetSlug: planets.slug,
+        planetNameVi: planets.nameVi,
+        planetNameEn: planets.nameEn,
+        colorHex: planets.colorHex,
+      })
+      .from(bookmarks)
+      .innerJoin(storyClusters, eq(bookmarks.clusterId, storyClusters.id))
+      .innerJoin(planets, eq(storyClusters.planetId, planets.id))
+      .where(eq(bookmarks.userId, userId)),
+    db
+      .select({
+        createdAt: storyChatMessages.createdAt,
+      })
+      .from(storyChatMessages)
+      .where(and(eq(storyChatMessages.userId, userId), eq(storyChatMessages.role, "user"))),
+    db
+      .select({
+        slug: planets.slug,
+        nameVi: planets.nameVi,
+        nameEn: planets.nameEn,
+        colorHex: planets.colorHex,
+        weight: userPlanets.weight,
+      })
+      .from(userPlanets)
+      .innerJoin(planets, eq(userPlanets.planetId, planets.id))
+      .where(eq(userPlanets.userId, userId)),
+  ]);
+
+  const weeklyMap = new Map<string, UserWeeklyActivityPoint>(
+    emptyWeekly.map((item) => [item.date, item])
+  );
+
+  const hourCounts = new Array<number>(24).fill(0);
+  const slotCounts = { morning: 0, midday: 0, evening: 0, night: 0 };
+  const recordTimestamp = (rawDate: Date | string) => {
+    const d = new Date(rawDate);
+    const vnHour = new Date(d.getTime() + VN_OFFSET_MS).getUTCHours();
+    hourCounts[vnHour] += 1;
+    if (vnHour >= 5 && vnHour <= 10) slotCounts.morning += 1;
+    else if (vnHour >= 11 && vnHour <= 16) slotCounts.midday += 1;
+    else if (vnHour >= 17 && vnHour <= 21) slotCounts.evening += 1;
+    else slotCounts.night += 1;
+  };
+
+  const topicMap = new Map<
+    string,
+    {
+      slug: string;
+      nameVi: string;
+      nameEn: string;
+      colorHex: string;
+      readCount: number;
+      bookmarkCount: number;
+      weight: number;
+    }
+  >();
+
+  for (const fp of followedPlanets) {
+    topicMap.set(fp.slug, {
+      slug: fp.slug,
+      nameVi: fp.nameVi,
+      nameEn: fp.nameEn,
+      colorHex: fp.colorHex,
+      readCount: 0,
+      bookmarkCount: 0,
+      weight: Number(fp.weight),
+    });
+  }
+
+  let totalReads = 0;
+  let reads7d = 0;
+  let totalShares = 0;
+
+  for (const row of interactionRows) {
+    const createdAt = new Date(row.createdAt);
+    recordTimestamp(createdAt);
+
+    if (row.action === "VIEW") {
+      totalReads += 1;
+      if (createdAt >= startOf7dUtc) reads7d += 1;
+    } else if (row.action === "SHARE") {
+      totalShares += 1;
+    }
+
+    const bucket = weeklyMap.get(getVnDateKey(createdAt));
+    if (bucket) {
+      if (row.action === "VIEW") bucket.reads += 1;
+      else if (row.action === "SHARE") bucket.shares += 1;
+      bucket.totalSignals += 1;
+      bucket.active = true;
+    }
+
+    if (row.action === "VIEW" || row.action === "SHARE" || row.action === "LIKE") {
+      const existing = topicMap.get(row.planetSlug) ?? {
+        slug: row.planetSlug,
+        nameVi: row.planetNameVi,
+        nameEn: row.planetNameEn,
+        colorHex: row.colorHex,
+        readCount: 0,
+        bookmarkCount: 0,
+        weight: 1.0,
+      };
+      existing.readCount += 1;
+      topicMap.set(row.planetSlug, existing);
+    }
+  }
+
+  for (const row of bookmarkRows) {
+    const createdAt = new Date(row.createdAt);
+    recordTimestamp(createdAt);
+
+    const bucket = weeklyMap.get(getVnDateKey(createdAt));
+    if (bucket) {
+      bucket.bookmarks += 1;
+      bucket.totalSignals += 1;
+      bucket.active = true;
+    }
+
+    const existing = topicMap.get(row.planetSlug) ?? {
+      slug: row.planetSlug,
+      nameVi: row.planetNameVi,
+      nameEn: row.planetNameEn,
+      colorHex: row.colorHex,
+      readCount: 0,
+      bookmarkCount: 0,
+      weight: 1.0,
+    };
+    existing.bookmarkCount += 1;
+    topicMap.set(row.planetSlug, existing);
+  }
+
+  for (const row of chatRows) {
+    const createdAt = new Date(row.createdAt);
+    recordTimestamp(createdAt);
+
+    const bucket = weeklyMap.get(getVnDateKey(createdAt));
+    if (bucket) {
+      bucket.aiChats += 1;
+      bucket.totalSignals += 1;
+      bucket.active = true;
+    }
+  }
+
+  const totalTimestamps =
+    slotCounts.morning + slotCounts.midday + slotCounts.evening + slotCounts.night;
+  let peakHourVn: number | null = null;
+  let peakHourSlot: PeakHourSlot = "NEW";
+
+  if (totalTimestamps > 0) {
+    let bestHour = 0;
+    for (let h = 1; h < 24; h += 1) {
+      if (hourCounts[h] > hourCounts[bestHour]) {
+        bestHour = h;
+      }
+    }
+    peakHourVn = bestHour;
+
+    const slotPairs: Array<[PeakHourSlot, number]> = [
+      ["MORNING", slotCounts.morning],
+      ["MIDDAY", slotCounts.midday],
+      ["EVENING", slotCounts.evening],
+      ["NIGHT", slotCounts.night],
+    ];
+    slotPairs.sort((a, b) => b[1] - a[1]);
+    peakHourSlot = slotPairs[0][0];
+  }
+
+  const scoredTopics = Array.from(topicMap.values())
+    .map((t) => ({
+      ...t,
+      _score: t.readCount * 2 + t.bookmarkCount * 3 + t.weight,
+    }))
+    .sort((a, b) => b._score - a._score)
+    .slice(0, 4);
+
+  const maxTopicScore = Math.max(1, ...scoredTopics.map((t) => t._score));
+  const topTopics: UserTopicAffinityItem[] = scoredTopics.map(({ _score, ...rest }) => ({
+    ...rest,
+    affinityPct: Math.max(12, Math.min(100, Math.round((_score / maxTopicScore) * 100))),
+  }));
+
+  const weeklyActivity = window7d.map((b) => weeklyMap.get(b.dateKey)!);
+  const activeDays7d = weeklyActivity.filter((d) => d.active).length;
+
+  return {
+    generatedAt: now.toISOString(),
+    streakCount: streak.streakCount,
+    readToday: streak.readToday,
+    activeDays7d,
+    totalReads,
+    reads7d,
+    totalBookmarks: bookmarkRows.length,
+    totalShares,
+    totalAiChats: chatRows.length,
+    preferredTone: userRow?.preferredTone ?? "TLDR",
+    memberSince: userRow?.createdAt ? new Date(userRow.createdAt).toISOString() : null,
+    peakHourSlot,
+    peakHourVn,
+    slotCounts,
+    weeklyActivity,
+    topTopics,
   };
 }

@@ -49,6 +49,7 @@ export async function testGeminiConnection(overrideKey?: string): Promise<{
 }
 
 export interface SummarizedNewsPayload {
+  isAdvertisement?: boolean;
   planetSlug: string;
   titleVi: string;
   titleEn: string;
@@ -68,6 +69,48 @@ function cleanJsonText(raw: string): string {
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
+}
+
+const AD_URL_QUERY_RE = /([?&])(tag|ascsubtag|aff_id|affiliate|utm_medium=affiliate)=/i;
+const AD_URL_PATH_RE =
+  /(\/(deals?|coupons?|promo-codes?|gift-guides?|shopping|shop-now|sponsored|advertorial)(\/|$|-)|deal-sale|-deals-|-gift-ideas-for-|holiday-gift-guide|best-amazon-deals|prime-day-deals|black-friday-deals)/i;
+const AD_HEADLINE_EN_RE =
+  /\b(is down to \$\d+|down to \$\d+|save \$\d+ on|for just \$\d+|\$\d+ off\b|lowest price ever|all-time low price|at amazon for \$\d+|on sale for \$\d+|best deals on|holiday gift ideas|find the perfect gift for|promo code|coupon code|where to buy)\b/i;
+const AD_HEADLINE_VI_RE =
+  /\b(giam gia soc|giam soc con|chi con \d+\s*(usd|k|nghin|trieu|dong)|san sale|ma giam gia|voucher giam|tren amazon|deal ngon|deal hot|goi y qua tang .* bo suu tap|mua ngay keo lo|khuyen mai soc)\b/i;
+const MACRO_NEWS_EXCLUSION_RE =
+  /\b(hiep dinh thuong mai|co phieu|ty gia|lai suat|doanh so|von hoa|loi nhuan|hop dong|quoc phong|trien lam)\b/i;
+
+/**
+ * Deterministic detector for retail affiliate deals, shopping gift guides, and promotional blurbs.
+ * Designed to avoid false positives on genuine corporate/M&A/macro news.
+ */
+export function isPromotionalOrDealArticle(input: {
+  title: string;
+  snippet?: string;
+  url?: string;
+}): boolean {
+  const urlLower = (input.url || "").trim().toLowerCase();
+  if (urlLower && (AD_URL_QUERY_RE.test(urlLower) || AD_URL_PATH_RE.test(urlLower))) {
+    return true;
+  }
+
+  const titleRaw = (input.title || "").trim();
+  if (AD_HEADLINE_EN_RE.test(titleRaw)) {
+    return true;
+  }
+
+  const titleNorm = removeVietnameseAccents(titleRaw);
+  const snippetNorm = removeVietnameseAccents(input.snippet || "");
+  if (AD_HEADLINE_VI_RE.test(titleNorm)) {
+    return !MACRO_NEWS_EXCLUSION_RE.test(titleNorm);
+  }
+
+  if (AD_HEADLINE_EN_RE.test(snippetNorm) && !MACRO_NEWS_EXCLUSION_RE.test(titleNorm)) {
+    return true;
+  }
+
+  return false;
 }
 
 const TOPIC_CLASSIFICATION_RULES = `Đọc kỹ TIÊU ĐỀ và NỘI DUNG bài viết để chọn chính xác 1 slug phù hợp nhất trong 10 slug sau. TUYỆT ĐỐI KHÔNG dựa vào tên báo/chuyên mục RSS (ví dụ GenK hay Số Hóa có thể đăng tin tài chính, sức khỏe, nông sản; IGN có thể đăng tin phim ảnh):
@@ -173,12 +216,33 @@ export async function summarizeArticleWithGemini(input: {
   sourceName: string;
   fallbackPlanetSlug?: string;
 }): Promise<SummarizedNewsPayload | null> {
+  if (isPromotionalOrDealArticle({ title: input.title, snippet: input.snippet })) {
+    return {
+      isAdvertisement: true,
+      planetSlug: input.fallbackPlanetSlug || "ai-tech",
+      titleVi: input.title,
+      titleEn: input.title,
+      tldrVi: [],
+      tldrEn: [],
+      eli5Vi: "",
+      eli5En: "",
+      whyItMattersVi: "",
+      whyItMattersEn: "",
+      deepDiveVi: { facts: [], perspectives: [], outlook: "" },
+      deepDiveEn: { facts: [], perspectives: [], outlook: "" },
+    };
+  }
+
   const { key } = await fetchActiveGeminiKey();
   if (!key) return null;
 
   const ai = await getClient(key);
   const prompt = `Bạn là tổng biên tập tin tức cho người trẻ (Gen Z).
 Hãy phân tích nội dung bài báo (chú ý: chỉ trích dẫn nguồn là "${input.sourceName}", TUYỆT ĐỐI không dùng tên nguồn để đoán chủ đề) và trả về DUY NHẤT một đối tượng JSON hợp lệ (không markdown).
+
+0) KIỂM DUYỆT QUẢNG CÁO / AFFILIATE / BÁN HÀNG ("isAdvertisement"):
+- Đặt "isAdvertisement": true CHỈ KHI bài viết là tin giảm giá sản phẩm bán lẻ / affiliate deal (VD: "down to $30 on Amazon", "giảm giá sốc còn ... trên Amazon", mã giảm giá/coupon), bài gợi ý mua sắm/tặng quà ("Find the perfect gift from ... collection"), hoặc bài PR bán hàng thuần túy.
+- Đặt "isAdvertisement": false với mọi tin tức báo chí thật: ra mắt/đánh giá sản phẩm công nghệ, tin doanh nghiệp, M&A, tài chính, kinh tế vĩ mô, xã hội, giải trí.
 
 1) PHÂN LOẠI CHỦ ĐỀ ("planetSlug"):
 ${TOPIC_CLASSIFICATION_RULES}
@@ -199,6 +263,7 @@ ${TOPIC_CLASSIFICATION_RULES}
 
 Cấu trúc JSON:
 {
+  "isAdvertisement": false,
   "planetSlug": "ai-tech",
   "titleVi": "...",
   "titleEn": "...",
@@ -241,6 +306,18 @@ Mô tả: ${input.snippet.slice(0, 1000)}`;
       const text = res.text;
       if (!text) continue;
       const parsed = JSON.parse(cleanJsonText(text)) as SummarizedNewsPayload;
+      if (
+        parsed.isAdvertisement === true ||
+        isPromotionalOrDealArticle({
+          title: parsed.titleVi || input.title,
+          snippet: `${parsed.eli5Vi || ""} ${input.snippet}`,
+        })
+      ) {
+        return {
+          ...parsed,
+          isAdvertisement: true,
+        };
+      }
       if (!parsed.titleVi || !Array.isArray(parsed.tldrVi)) continue;
 
       const rawSlug = VALID_PLANET_SLUGS.has(parsed.planetSlug)

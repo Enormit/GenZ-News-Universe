@@ -48,6 +48,7 @@ export function clearUserScopedCache(userId?: string): void {
     "admin-key:",
     "admin-sources:",
     "user-search:",
+    "profile-stats:",
   ];
 
   for (const key of Array.from(cacheStore.keys())) {

@@ -10,6 +10,7 @@ import {
   systemSettings,
 } from "@/be/db/schema";
 import { decryptSecret, encryptSecret } from "./crypto";
+import { isPromotionalOrDealArticle } from "./gemini";
 import { StoryPreview } from "@/shared/mock-data";
 import {
   clearAdminGeminiKey,
@@ -372,7 +373,14 @@ export async function saveSyncedSourcesStatus(
 export async function fetchStories(): Promise<StoryPreview[]> {
   const db = getDb();
   if (!db) {
-    return getLocalStories();
+    return getLocalStories().filter(
+      (s) =>
+        !isPromotionalOrDealArticle({
+          title: s.title,
+          snippet: `${s.titleEn} ${s.eli5Vi}`,
+          url: s.sources[0]?.url,
+        })
+    );
   }
 
   try {
@@ -421,45 +429,54 @@ export async function fetchStories(): Promise<StoryPreview[]> {
       linksByCluster.set(art.clusterId, list);
     }
 
-    return clusterRows.map((c) => {
-      const en = c.translationsJson?.en;
-      const links = linksByCluster.get(c.id) || [];
-      return {
-        id: c.id,
-        slug: c.slug,
-        planetSlug: c.planetSlug,
-        title: c.title,
-        titleEn: en?.title || c.title,
-        titleUnaccent: c.titleUnaccent,
-        coverImageUrl:
-          c.coverImageUrl ||
-          "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1200&q=80",
-        heatScore: Number(c.heatScore),
-        sourceCount: Math.max(c.sourceCount, links.length || 1),
-        publishedAtLabel: formatRelativeTimeVi(new Date(c.publishedAt)),
-        tldrVi: c.tldrBullets,
-        tldrEn: en?.tldrBullets || c.tldrBullets,
-        eli5Vi: c.eli5Summary,
-        eli5En: en?.eli5Summary || c.eli5Summary,
-        whyItMattersVi: c.whyItMatters,
-        whyItMattersEn: en?.whyItMatters || c.whyItMatters,
-        deepDiveVi: c.deepDiveJson
-          ? {
-              facts: c.deepDiveJson.facts || [],
-              perspectives: c.deepDiveJson.perspectives || [],
-              outlook: c.deepDiveJson.outlook || "",
-            }
-          : undefined,
-        deepDiveEn: en?.deepDiveJson
-          ? {
-              facts: en.deepDiveJson.facts || [],
-              perspectives: en.deepDiveJson.perspectives || [],
-              outlook: en.deepDiveJson.outlook || "",
-            }
-          : undefined,
-        sources: links,
-      };
-    });
+    return clusterRows
+      .map((c) => {
+        const en = c.translationsJson?.en;
+        const links = linksByCluster.get(c.id) || [];
+        return {
+          id: c.id,
+          slug: c.slug,
+          planetSlug: c.planetSlug,
+          title: c.title,
+          titleEn: en?.title || c.title,
+          titleUnaccent: c.titleUnaccent,
+          coverImageUrl:
+            c.coverImageUrl ||
+            "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1200&q=80",
+          heatScore: Number(c.heatScore),
+          sourceCount: Math.max(c.sourceCount, links.length || 1),
+          publishedAtLabel: formatRelativeTimeVi(new Date(c.publishedAt)),
+          tldrVi: c.tldrBullets,
+          tldrEn: en?.tldrBullets || c.tldrBullets,
+          eli5Vi: c.eli5Summary,
+          eli5En: en?.eli5Summary || c.eli5Summary,
+          whyItMattersVi: c.whyItMatters,
+          whyItMattersEn: en?.whyItMatters || c.whyItMatters,
+          deepDiveVi: c.deepDiveJson
+            ? {
+                facts: c.deepDiveJson.facts || [],
+                perspectives: c.deepDiveJson.perspectives || [],
+                outlook: c.deepDiveJson.outlook || "",
+              }
+            : undefined,
+          deepDiveEn: en?.deepDiveJson
+            ? {
+                facts: en.deepDiveJson.facts || [],
+                perspectives: en.deepDiveJson.perspectives || [],
+                outlook: en.deepDiveJson.outlook || "",
+              }
+            : undefined,
+          sources: links,
+        };
+      })
+      .filter(
+        (s) =>
+          !isPromotionalOrDealArticle({
+            title: s.title,
+            snippet: `${s.titleEn} ${s.eli5Vi}`,
+            url: s.sources[0]?.url,
+          })
+      );
   } catch {
     return getLocalStories();
   }

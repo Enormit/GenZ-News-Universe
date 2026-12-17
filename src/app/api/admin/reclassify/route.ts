@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/be/db";
-import { planets, storyClusters } from "@/be/db/schema";
+import { planets, sourceArticles, storyClusters } from "@/be/db/schema";
 import { getCurrentAuth } from "@/be/services/auth";
-import { classifyStoriesBatchWithGemini } from "@/be/services/gemini";
+import {
+  classifyStoriesBatchWithGemini,
+  isPromotionalOrDealArticle,
+} from "@/be/services/gemini";
 
 export async function POST() {
   try {
@@ -42,12 +45,49 @@ export async function POST() {
     if (stories.length === 0) {
       return NextResponse.json({
         success: true,
-        data: { totalChecked: 0, updatedCount: 0, changes: [] },
+        data: { totalChecked: 0, updatedCount: 0, hiddenAdsCount: 0, changes: [] },
       });
     }
 
+    const articleUrls = await db
+      .select({
+        clusterId: sourceArticles.clusterId,
+        originalUrl: sourceArticles.originalUrl,
+      })
+      .from(sourceArticles)
+      .where(
+        inArray(
+          sourceArticles.clusterId,
+          stories.map((s) => s.id)
+        )
+      );
+    const urlByCluster = new Map<string, string>();
+    for (const a of articleUrls) {
+      if (!urlByCluster.has(a.clusterId)) urlByCluster.set(a.clusterId, a.originalUrl);
+    }
+
+    let hiddenAdsCount = 0;
+    const editorialStories: typeof stories = [];
+    for (const row of stories) {
+      if (
+        isPromotionalOrDealArticle({
+          title: row.title,
+          snippet: row.eli5Summary,
+          url: urlByCluster.get(row.id),
+        })
+      ) {
+        await db
+          .update(storyClusters)
+          .set({ status: "HIDDEN", updatedAt: new Date() })
+          .where(eq(storyClusters.id, row.id));
+        hiddenAdsCount += 1;
+      } else {
+        editorialStories.push(row);
+      }
+    }
+
     const classifications = await classifyStoriesBatchWithGemini(
-      stories.map((s) => ({
+      editorialStories.map((s) => ({
         id: s.id,
         title: s.title,
         summary: s.eli5Summary,
@@ -62,7 +102,7 @@ export async function POST() {
       toSlug: string;
     }> = [];
 
-    for (const row of stories) {
+    for (const row of editorialStories) {
       const targetSlug = classifications[row.id];
       if (!targetSlug) continue;
       const targetPlanetId = planetIdBySlug.get(targetSlug);
@@ -89,6 +129,7 @@ export async function POST() {
       data: {
         totalChecked: stories.length,
         updatedCount: changes.length,
+        hiddenAdsCount,
         changes,
       },
     });

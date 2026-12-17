@@ -208,6 +208,7 @@ export default function HomePage() {
         .then((res) => {
           if (res?.success) applyEngagementUpdate(res.data);
           invalidateCache("admin-analytics:");
+          invalidateCache(`profile-stats:${user.id}`);
         })
         .catch(() => {});
     }, 600);
@@ -500,6 +501,7 @@ export default function HomePage() {
         if (res?.success && res.data) {
           applyEngagementUpdate(res.data);
           invalidateCache("admin-analytics:");
+          invalidateCache(`profile-stats:${user.id}`);
           const savedEntry: BookmarkEntry = {
             storyId: res.data.storyId,
             collectionName: res.data.collectionName,
@@ -573,6 +575,7 @@ export default function HomePage() {
       if (res?.success) {
         applyEngagementUpdate(res.data);
         invalidateCache("admin-analytics:");
+        invalidateCache(`profile-stats:${user.id}`);
         setChatAnswer(res.data.answer);
         setChatCached(Boolean(res.data?.cached));
         if (typeof res.data?.remainingToday === "number") {
@@ -672,6 +675,7 @@ export default function HomePage() {
       .then((res) => {
         if (res?.success) applyEngagementUpdate(res.data);
         invalidateCache("admin-analytics:");
+        invalidateCache(`profile-stats:${user.id}`);
       })
       .catch(() => {});
   };

@@ -19,6 +19,11 @@ import {
   RefreshCw,
   ExternalLink,
   Trash2,
+  BarChart3,
+  BookOpen,
+  Bookmark,
+  Flame,
+  Clock,
 } from "lucide-react";
 import { Navbar } from "@/fe/components/layout/navbar";
 import { StarfieldCanvas } from "@/fe/components/cosmic/starfield-canvas";
@@ -31,6 +36,7 @@ import {
   setCachedValue,
 } from "@/fe/lib/page-cache";
 import { PLANETS } from "@/shared/mock-data";
+import type { PeakHourSlot, UserReadingHabitsDTO } from "@/be/services/analytics";
 
 type TabId = "profile" | "topics" | "security" | "devices" | "notifications";
 
@@ -104,6 +110,12 @@ export default function SettingsPage() {
   );
   const [notifFilter, setNotifFilter] = useState<"all" | "unread">("all");
   const [refreshingNotifs, setRefreshingNotifs] = useState(false);
+
+  // Personal Reading Habits state
+  const [profileStats, setProfileStats] = useState<UserReadingHabitsDTO | null>(() =>
+    user ? getCachedValue<UserReadingHabitsDTO>(`profile-stats:${user.id}`) ?? null : null
+  );
+  const [refreshingProfileStats, setRefreshingProfileStats] = useState(false);
 
   useEffect(() => {
     const paramTab = new URLSearchParams(window.location.search).get("tab") as TabId | null;
@@ -185,7 +197,34 @@ export default function SettingsPage() {
     if (user && tab === "notifications") {
       loadNotifications(false).catch(() => {});
     }
+    if (user && tab === "profile") {
+      loadProfileStats(false).catch(() => {});
+    }
   }, [user, tab]);
+
+  const loadProfileStats = async (force = false) => {
+    if (!user) return;
+    const cacheKey = `profile-stats:${user.id}`;
+    const cached = !force ? getCachedValue<UserReadingHabitsDTO>(cacheKey) : undefined;
+    if (cached) {
+      setProfileStats(cached);
+      return;
+    }
+    if (force) setRefreshingProfileStats(true);
+    try {
+      const data = await fetchWithPageCache<UserReadingHabitsDTO>(
+        cacheKey,
+        async () => {
+          const res = await fetch("/api/me/stats").then((r) => r.json());
+          return res?.success && res.data ? res.data : undefined;
+        },
+        { force }
+      );
+      if (data) setProfileStats(data);
+    } finally {
+      if (force) setRefreshingProfileStats(false);
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -493,7 +532,261 @@ export default function SettingsPage() {
 
               {/* TAB 1: PROFILE */}
               {tab === "profile" && (
-                <form onSubmit={saveProfile} className="space-y-5">
+                <div className="space-y-6">
+                  {/* Personal Reading Habits Card */}
+                  <div className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-500/[0.07] via-slate-50/90 to-indigo-500/[0.08] p-5 dark:via-slate-950/60">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <BarChart3 className="h-5 w-5 text-cyan-500" aria-hidden="true" />
+                        <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                          {locale === "VI" ? "Thống kê thói quen cá nhân" : "Personal Reading Habits"}
+                        </h2>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {profileStats && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            <span>
+                              {(() => {
+                                const slotMap: Record<PeakHourSlot, { vi: string; en: string }> = {
+                                  MORNING: { vi: "Đọc tin buổi sáng", en: "Morning Briefer" },
+                                  MIDDAY: { vi: "Cập nhật giữa ngày", en: "Midday Scanner" },
+                                  EVENING: { vi: "Đọc sâu buổi tối", en: "Evening Reader" },
+                                  NIGHT: { vi: "Cú đêm vũ trụ", en: "Cosmic Night Owl" },
+                                  NEW: { vi: "Tân binh khám phá", en: "New Explorer" },
+                                };
+                                const label =
+                                  locale === "VI"
+                                    ? slotMap[profileStats.peakHourSlot].vi
+                                    : slotMap[profileStats.peakHourSlot].en;
+                                return profileStats.peakHourVn !== null
+                                  ? `${label} · ${String(profileStats.peakHourVn).padStart(2, "0")}:00`
+                                  : label;
+                              })()}
+                            </span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={refreshingProfileStats}
+                          onClick={() => loadProfileStats(true)}
+                          aria-label={locale === "VI" ? "Làm mới thống kê" : "Refresh stats"}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 text-slate-600 hover:border-cyan-400 hover:text-cyan-500 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${refreshingProfileStats ? "animate-spin" : ""}`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 4 KPI Mini-Cards */}
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-slate-800 dark:bg-slate-900/70">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span>{locale === "VI" ? "Chuỗi đọc" : "Streak"}</span>
+                          <Flame className="h-3.5 w-3.5 text-cyan-500" aria-hidden="true" />
+                        </div>
+                        <p className="mt-1 font-display text-lg font-bold text-slate-950 dark:text-white">
+                          {profileStats?.streakCount ?? user?.streakCount ?? 0}{" "}
+                          <span className="text-xs font-medium text-slate-500">
+                            {locale === "VI" ? "ngày" : "days"}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 font-mono text-[10px] text-cyan-600 dark:text-cyan-400">
+                          {profileStats?.readToday
+                            ? locale === "VI"
+                              ? "Đã đọc hôm nay"
+                              : "Read today"
+                            : locale === "VI"
+                            ? `${profileStats?.activeDays7d ?? 0}/7 ngày tuần này`
+                            : `${profileStats?.activeDays7d ?? 0}/7 active days`}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-slate-800 dark:bg-slate-900/70">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span>{locale === "VI" ? "Bài đã đọc" : "Articles Read"}</span>
+                          <BookOpen className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
+                        </div>
+                        <p className="mt-1 font-display text-lg font-bold text-slate-950 dark:text-white">
+                          {profileStats?.totalReads ?? 0}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                          +{profileStats?.reads7d ?? 0}{" "}
+                          {locale === "VI" ? "trong 7 ngày" : "in 7 days"}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-slate-800 dark:bg-slate-900/70">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span>{locale === "VI" ? "Đã lưu" : "Saved"}</span>
+                          <Bookmark className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+                        </div>
+                        <p className="mt-1 font-display text-lg font-bold text-slate-950 dark:text-white">
+                          {profileStats?.totalBookmarks ?? 0}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                          {profileStats?.totalShares ?? 0}{" "}
+                          {locale === "VI" ? "lượt chia sẻ" : "shares"}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 p-3 dark:border-slate-800 dark:bg-slate-900/70">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span>{locale === "VI" ? "Hỏi đáp AI" : "AI Chats"}</span>
+                          <Sparkles className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                        </div>
+                        <p className="mt-1 font-display text-lg font-bold text-slate-950 dark:text-white">
+                          {profileStats?.totalAiChats ?? 0}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                          {locale === "VI" ? "Gu: " : "Tone: "}
+                          {(profileStats?.preferredTone ?? preferredTone) === "TLDR"
+                            ? locale === "VI"
+                              ? "Tóm tắt"
+                              : "TL;DR"
+                            : (profileStats?.preferredTone ?? preferredTone) === "ELI5"
+                            ? locale === "VI"
+                              ? "Dễ hiểu"
+                              : "Simple"
+                            : locale === "VI"
+                            ? "Phân tích sâu"
+                            : "Deep Dive"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* 2-Column Insight Sub-Grid: 7-Day Rhythm + Top Topics */}
+                    <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {/* 7-Day Reading Rhythm */}
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/70">
+                        <div className="mb-3 flex items-center justify-between">
+                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {locale === "VI" ? "Nhịp độ 7 ngày qua" : "7-Day Reading Rhythm"}
+                          </p>
+                          <span className="font-mono text-[10px] text-slate-500">
+                            {profileStats?.activeDays7d ?? 0}/7{" "}
+                            {locale === "VI" ? "ngày tích cực" : "active"}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-7 gap-1.5">
+                          {(profileStats?.weeklyActivity ?? []).map((dayItem, idx) => {
+                            const maxSignals = Math.max(
+                              1,
+                              ...(profileStats?.weeklyActivity ?? []).map((d) => d.totalSignals)
+                            );
+                            const barHeightPct =
+                              dayItem.totalSignals > 0
+                                ? Math.max(20, Math.round((dayItem.totalSignals / maxSignals) * 100))
+                                : 10;
+                            const shortDay =
+                              idx === 6
+                                ? locale === "VI"
+                                  ? "Nay"
+                                  : "Today"
+                                : dayItem.day.split(" ")[0];
+                            return (
+                              <div
+                                key={dayItem.date}
+                                title={`${dayItem.day}: ${dayItem.reads} đọc, ${dayItem.bookmarks} lưu, ${dayItem.aiChats} AI`}
+                                className="flex flex-col items-center gap-1"
+                              >
+                                <span className="font-mono text-[10px] text-slate-500">
+                                  {dayItem.totalSignals > 0 ? dayItem.totalSignals : ""}
+                                </span>
+                                <div className="flex h-16 w-full items-end justify-center rounded-lg bg-slate-100/80 p-1 dark:bg-slate-950/70">
+                                  <div
+                                    className={`w-full rounded-md transition-all ${
+                                      dayItem.active
+                                        ? "bg-gradient-to-t from-cyan-500 to-indigo-500"
+                                        : "bg-slate-200 dark:bg-slate-800"
+                                    }`}
+                                    style={{ height: `${barHeightPct}%` }}
+                                  />
+                                </div>
+                                <span className="font-mono text-[10px] font-semibold text-slate-500">
+                                  {shortDay}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {profileStats && (
+                          <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-200/80 pt-2.5 font-mono text-[10px] text-slate-500 dark:border-slate-800">
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
+                              {locale === "VI" ? "Sáng" : "AM"}: {profileStats.slotCounts.morning}
+                            </span>
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
+                              {locale === "VI" ? "Trưa" : "Mid"}: {profileStats.slotCounts.midday}
+                            </span>
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
+                              {locale === "VI" ? "Tối" : "Eve"}: {profileStats.slotCounts.evening}
+                            </span>
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
+                              {locale === "VI" ? "Đêm" : "Night"}: {profileStats.slotCounts.night}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Top Topic Affinity */}
+                      <div className="rounded-xl border border-slate-200/80 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/70">
+                        <div className="mb-3 flex items-center justify-between">
+                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {locale === "VI" ? "Chủ đề quan tâm nhất" : "Top Topic Affinity"}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setTab("topics")}
+                            className="font-mono text-[10px] font-semibold text-cyan-600 hover:underline dark:text-cyan-400 cursor-pointer"
+                          >
+                            {locale === "VI" ? "Tùy chỉnh" : "Customize"}
+                          </button>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {(profileStats?.topTopics ?? []).map((topic) => (
+                            <div key={topic.slug} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
+                                  <span
+                                    className="h-2 w-2 rounded-full"
+                                    style={{ backgroundColor: topic.colorHex }}
+                                  />
+                                  <span>{locale === "VI" ? topic.nameVi : topic.nameEn}</span>
+                                </span>
+                                <span className="font-mono text-[10px] text-slate-500">
+                                  {topic.readCount} {locale === "VI" ? "đọc" : "reads"} ·{" "}
+                                  {topic.bookmarkCount} {locale === "VI" ? "lưu" : "saved"} ·{" "}
+                                  {topic.weight.toFixed(2)}x
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 transition-all"
+                                  style={{ width: `${topic.affinityPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                          {(!profileStats || profileStats.topTopics.length === 0) && (
+                            <p className="py-4 text-center text-xs text-slate-500">
+                              {locale === "VI"
+                                ? "Đọc thêm vài bài viết để hệ thống phân tích gu tin tức của bạn."
+                                : "Read a few stories to unlock your topic affinity breakdown."}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Personal Profile Edit Form */}
+                  <form onSubmit={saveProfile} className="space-y-5 border-t border-slate-200 pt-5 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="font-display text-xl font-bold">
                       {locale === "VI" ? "Thông tin cá nhân" : "Personal Profile"}
@@ -566,7 +859,8 @@ export default function SettingsPage() {
                   >
                     {locale === "VI" ? "Lưu thay đổi" : "Save changes"}
                   </button>
-                </form>
+                  </form>
+                </div>
               )}
 
               {/* TAB: CUSTOMIZE TOPICS & READING TONE */}
